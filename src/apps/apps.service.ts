@@ -274,7 +274,7 @@ export class AppsService {
     ownerId: string,
     appId: string,
     email: string,
-    role: 'STAFF' | 'ADMIN' = 'STAFF',
+    role: 'STAFF' | 'ADMIN' | 'DEV' = 'STAFF',
     ipAddress?: string | null,
   ) {
     await this.verifyOwner(ownerId, appId);

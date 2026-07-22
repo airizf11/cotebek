@@ -6,6 +6,6 @@ export class InviteMemberDto {
   email: string;
 
   @IsOptional()
-  @IsIn(['STAFF', 'ADMIN'])
-  role?: 'STAFF' | 'ADMIN';
+  @IsIn(['STAFF', 'ADMIN', 'DEV'])
+  role?: 'STAFF' | 'ADMIN' | 'DEV';
 }

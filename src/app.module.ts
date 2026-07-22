@@ -16,7 +16,6 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { envValidationSchema } from './common/config/env.validation';
 import { ConfigModule } from '@nestjs/config';
-import { RolesGuard } from './common/guards/roles.guard';
 import { PromosModule } from './promos/promos.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AuditLogsModule } from './common/audit-logs.module';

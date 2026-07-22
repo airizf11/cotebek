@@ -1,4 +1,4 @@
-// cotebek/src/raw-materials/raw-materials.module.t
+// cotebek/src/raw-materials/raw-materials.module.ts
 import { Module } from '@nestjs/common';
 import { RawMaterialsController } from './raw-materials.controller';
 import { RawMaterialsService } from './raw-materials.service';
