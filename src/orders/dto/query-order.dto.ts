@@ -9,6 +9,10 @@ export class QueryOrderDto extends PaginationDto {
   status?: OrderStatus;
 
   @IsOptional()
+  @IsEnum(['PAID', 'UNPAID'])
+  paymentStatus?: 'PAID' | 'UNPAID';
+
+  @IsOptional()
   @IsDateString()
   startDate?: string;
 

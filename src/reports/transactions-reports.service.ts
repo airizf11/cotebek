@@ -3,20 +3,31 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import { eq, and, gte, lte, sum, count, desc, SQL } from 'drizzle-orm';
+import { eq, and, gte, lte, sum, count, desc, SQL, ne, sql } from 'drizzle-orm';
 
 @Injectable()
 export class TransactionsReportsService {
   constructor(@Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>) {}
 
   private buildDateFilters(
-    column: any,
+    // column: any,
+    column: Parameters<typeof gte>[0],
     startDate?: string,
     endDate?: string,
   ): SQL[] {
     const filters: SQL[] = [];
-    if (startDate) filters.push(gte(column, new Date(startDate)));
-    if (endDate) filters.push(lte(column, new Date(endDate + 'T23:59:59')));
+
+    // V1
+    /* if (startDate) filters.push(gte(column, new Date(startDate)));
+    if (endDate) filters.push(lte(column, new Date(endDate + 'T23:59:59'))); */
+
+    // V2 (ntah mana yang ok std)
+    if (startDate) {
+      filters.push(gte(column, new Date(`${startDate}T00:00:00+07:00`)));
+    }
+    if (endDate) {
+      filters.push(lte(column, new Date(`${endDate}T23:59:59.999+07:00`)));
+    }
     return filters;
   }
 
@@ -24,6 +35,8 @@ export class TransactionsReportsService {
     const filters = [
       eq(schema.transactions.appId, appId),
       eq(schema.transactions.type, 'OUT'),
+      eq(schema.transactions.paymentStatus, 'PAID'), // ← cuma expense yang udah dibayar
+      ne(schema.transactions.category, 'ADJUSTMENT'),
       ...this.buildDateFilters(
         schema.transactions.createdAt,
         startDate,
@@ -58,6 +71,8 @@ export class TransactionsReportsService {
     const filters = [
       eq(schema.transactions.appId, appId),
       eq(schema.transactions.type, 'OUT'),
+      eq(schema.transactions.paymentStatus, 'PAID'),
+      ne(schema.transactions.category, 'ADJUSTMENT'),
       ...this.buildDateFilters(
         schema.transactions.createdAt,
         startDate,
@@ -83,6 +98,120 @@ export class TransactionsReportsService {
         total: Number(r.total || 0),
         count: Number(r.count || 0),
       })),
+    };
+  }
+
+  async getIncomeByCategory(
+    appId: string,
+    startDate?: string,
+    endDate?: string,
+  ) {
+    const filters = [
+      eq(schema.transactions.appId, appId),
+      eq(schema.transactions.type, 'IN'),
+      eq(schema.transactions.paymentStatus, 'PAID'),
+      ne(schema.transactions.category, 'ADJUSTMENT'),
+      ...this.buildDateFilters(
+        schema.transactions.createdAt,
+        startDate,
+        endDate,
+      ),
+    ];
+
+    const result = await this.db
+      .select({
+        category: schema.transactions.category,
+        total: sum(schema.transactions.amount),
+        count: count(schema.transactions.id),
+      })
+      .from(schema.transactions)
+      .where(and(...filters))
+      .groupBy(schema.transactions.category)
+      .orderBy(desc(sum(schema.transactions.amount)));
+
+    return {
+      message: 'Income by category successfully retrieved.',
+      data: result.map((r) => ({
+        category: r.category,
+        total: Number(r.total || 0),
+        count: Number(r.count || 0),
+      })),
+    };
+  }
+
+  async getCashFlowTrend(appId: string, startDate?: string, endDate?: string) {
+    const filters = [
+      eq(schema.transactions.appId, appId),
+      eq(schema.transactions.paymentStatus, 'PAID'),
+      ne(schema.transactions.category, 'ADJUSTMENT'),
+      ...this.buildDateFilters(
+        schema.transactions.createdAt,
+        startDate,
+        endDate,
+      ),
+    ];
+
+    const dateFormatted = sql<string>`TO_CHAR(${schema.transactions.createdAt}, 'YYYY-MM-DD')`;
+
+    const rows = await this.db
+      .select({
+        date: dateFormatted,
+        type: schema.transactions.type,
+        total: sum(schema.transactions.amount),
+      })
+      .from(schema.transactions)
+      .where(and(...filters))
+      .groupBy(dateFormatted, schema.transactions.type)
+      .orderBy(dateFormatted);
+
+    const byDate = new Map<string, { totalIn: number; totalOut: number }>();
+    for (const row of rows) {
+      const entry = byDate.get(row.date) ?? { totalIn: 0, totalOut: 0 };
+      if (row.type === 'IN') entry.totalIn = Number(row.total || 0);
+      else entry.totalOut = Number(row.total || 0);
+      byDate.set(row.date, entry);
+    }
+
+    const data = Array.from(byDate.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, v]) => ({
+        date,
+        totalIn: v.totalIn,
+        totalOut: v.totalOut,
+        net: v.totalIn - v.totalOut,
+      }));
+
+    return { message: 'Cash flow trend successfully retrieved.', data };
+  }
+
+  async getAdjustments(appId: string, startDate?: string, endDate?: string) {
+    const filters = [
+      eq(schema.transactions.appId, appId),
+      eq(schema.transactions.category, 'ADJUSTMENT'),
+      ...this.buildDateFilters(
+        schema.transactions.createdAt,
+        startDate,
+        endDate,
+      ),
+    ];
+
+    const rows = await this.db
+      .select({
+        id: schema.transactions.id,
+        amount: schema.transactions.amount,
+        description: schema.transactions.description,
+        referenceId: schema.transactions.referenceId,
+        createdAt: schema.transactions.createdAt,
+      })
+      .from(schema.transactions)
+      .where(and(...filters))
+      .orderBy(desc(schema.transactions.createdAt));
+
+    const total = rows.reduce((sum, r) => sum + Number(r.amount), 0);
+
+    return {
+      message: 'Adjustment (refund/cancellation) transactions retrieved.',
+      data: { total, count: rows.length, items: rows },
     };
   }
 }

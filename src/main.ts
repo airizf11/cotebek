@@ -1,7 +1,7 @@
 // cotebek/src/main.ts
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe, VersioningType } from '@nestjs/common';
+import { Logger, ValidationPipe, VersioningType } from '@nestjs/common';
 import { ResponseInterceptor } from './common/interceptors/response.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -14,6 +14,23 @@ async function bootstrap() {
       process.env.NODE_ENV === 'production'
         ? ['error', 'warn', 'log'] // production: tidak tampilkan debug/verbose
         : ['error', 'warn', 'log', 'debug', 'verbose'], // development: semua level
+  });
+
+  app.getHttpAdapter().getInstance().set('trust proxy', true);
+
+  const httpLogger = new Logger('HTTP');
+
+  app.use((req: any, res: any, next: () => void) => {
+    const start = Date.now();
+    res.on('finish', () => {
+      const duration = Date.now() - start;
+      const appId = req.appInfo?.id ?? '-';
+      const userId = req.user?.id ?? '-';
+      httpLogger.log(
+        `${req.method} ${req.originalUrl} ${res.statusCode} ${duration}ms | app=${appId} user=${userId}`,
+      );
+    });
+    next();
   });
 
   app.use(helmet());

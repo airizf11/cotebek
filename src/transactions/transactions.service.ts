@@ -1,6 +1,7 @@
 // cotebek/src/transactions/transactions.service.ts
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -16,6 +17,10 @@ import { PaginationDto } from 'src/common/dto/pagination.dto';
 import { paginate } from 'src/common/utils/paginate.util';
 import { generateDocNumber } from 'src/common/utils/doc-number.util';
 
+type DbOrTx =
+  | NodePgDatabase<typeof schema>
+  | Parameters<Parameters<NodePgDatabase<typeof schema>['transaction']>[0]>[0];
+
 @Injectable()
 export class TransactionsService {
   constructor(
@@ -23,16 +28,110 @@ export class TransactionsService {
     private auditService: AuditService,
   ) {}
 
+  // Internal use only — no audit log here, caller (orders.service) logs its own action
+  async recordInternal(
+    tx: DbOrTx,
+    params: {
+      appId: string;
+      type: 'IN' | 'OUT';
+      category: string;
+      amount: string; // string, biar konsisten sama decimal column
+      paymentMethod?: string | null;
+      description?: string;
+      referenceId?: string;
+      createdAt?: Date;
+    },
+  ) {
+    // V1
+    // const txNumber = await generateDocNumber(tx, params.appId, 'transaction');
+
+    // V2
+    const txNumber = await generateDocNumber(
+      tx,
+      params.appId,
+      'transaction',
+      params.createdAt?.toISOString(),
+    );
+
+    const [record] = await tx
+      .insert(schema.transactions)
+      .values({
+        appId: params.appId,
+        type: params.type,
+        category: params.category as any,
+        amount: params.amount,
+        paymentMethod: params.paymentMethod,
+        description: params.description,
+        referenceId: params.referenceId,
+        txNumber,
+        createdAt: params.createdAt,
+      })
+      .returning();
+    return record;
+  }
+
   async create(
     appId: string,
     dto: CreateTransactionDto,
     userId?: string | null,
     ipAddress?: string | null,
   ) {
+    let teamMemberId: string | null = null;
+    if (dto.teamMemberId) {
+      const member = await this.db
+        .select()
+        .from(schema.teamMembers)
+        .where(
+          and(
+            eq(schema.teamMembers.id, dto.teamMemberId),
+            eq(schema.teamMembers.appId, appId),
+          ),
+        )
+        .limit(1);
+
+      if (!member[0]) {
+        throw new BadRequestException('Team member not found.');
+      }
+
+      if (userId) {
+        const callerRole = await this.db
+          .select({ role: schema.userApps.role })
+          .from(schema.userApps)
+          .where(
+            and(
+              eq(schema.userApps.userId, userId),
+              eq(schema.userApps.appId, appId),
+            ),
+          )
+          .limit(1);
+
+        const role = callerRole[0]?.role;
+        const isSelf = member[0].userId === userId;
+        const isUnlinked = member[0].userId === null;
+
+        if (role === 'STAFF' && !isSelf && !isUnlinked) {
+          throw new ForbiddenException(
+            'Staff can only log entries under their own name or a team member without a linked account.',
+          );
+        }
+      }
+
+      teamMemberId = dto.teamMemberId;
+    }
+
     // Membungkus generate nomor dokumen dan insert ke dalam satu transaksi database
     const { record: newTx, txNumber } = await this.db.transaction(
       async (tx) => {
-        const txNumber = await generateDocNumber(tx, appId, 'transaction');
+        // V1
+        // const txNumber = await generateDocNumber(tx, appId, 'transaction');
+
+        // V2
+        const txNumber = await generateDocNumber(
+          tx,
+          appId,
+          'transaction',
+          dto.transactionDate,
+        );
 
         const fee = dto.fee ?? 0;
         const netAmount =
@@ -49,13 +148,20 @@ export class TransactionsService {
             paymentMethod: dto.paymentMethod,
             description: dto.description,
             txNumber,
+            teamMemberId,
             metadata: dto.metadata, // Catatan JSON bebas
             createdAt: dto.transactionDate
               ? new Date(dto.transactionDate)
               : undefined,
             paymentStatus: dto.paymentStatus ?? 'PAID',
             paidAt:
-              (dto.paymentStatus ?? 'PAID') === 'PAID' ? new Date() : null,
+              // (dto.paymentStatus ?? 'PAID') === 'PAID' ? new Date() : null,
+
+              (dto.paymentStatus ?? 'PAID') === 'PAID'
+                ? dto.transactionDate
+                  ? new Date(dto.transactionDate)
+                  : new Date()
+                : null,
             dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
           })
           .returning();
@@ -111,13 +217,34 @@ export class TransactionsService {
     const { page = 1, limit = 20, offset } = pagination;
 
     const filters = [eq(schema.transactions.appId, appId)];
-    if (startDate)
+
+    // V1
+    /* if (startDate)
       filters.push(gte(schema.transactions.createdAt, new Date(startDate)));
     if (endDate) {
       const end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
       filters.push(lte(schema.transactions.createdAt, end));
+    } */
+
+    // V2
+    if (startDate) {
+      filters.push(
+        gte(
+          schema.transactions.createdAt,
+          new Date(`${startDate}T00:00:00+07:00`),
+        ),
+      );
     }
+    if (endDate) {
+      filters.push(
+        lte(
+          schema.transactions.createdAt,
+          new Date(`${endDate}T23:59:59.999+07:00`),
+        ),
+      );
+    }
+
     if (type === 'IN' || type === 'OUT') {
       filters.push(eq(schema.transactions.type, type as any));
     }

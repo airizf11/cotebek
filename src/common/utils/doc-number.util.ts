@@ -9,6 +9,7 @@ export async function generateDocNumber(
   db: NodePgDatabase<typeof schema>,
   appId: string,
   type: DocType,
+  overrideDate?: string,
 ): Promise<string> {
   const settingKey = type === 'order' ? 'order_prefix' : 'tx_prefix';
   const defaultPrefix = type === 'order' ? 'ORD' : 'TRX';
@@ -28,8 +29,10 @@ export async function generateDocNumber(
   const prefix = raw ? String(raw).replace(/^"|"$/g, '') : defaultPrefix;
 
   const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
-  const nowWIB = new Date(Date.now() + WIB_OFFSET_MS);
-  const ymd = nowWIB.toISOString().slice(0, 10).replace(/-/g, '');
+  const baseDate = overrideDate
+    ? new Date(overrideDate)
+    : new Date(Date.now() + WIB_OFFSET_MS);
+  const ymd = baseDate.toISOString().slice(0, 10).replace(/-/g, '');
 
   const [{ seq }] = await db
     .insert(schema.docCounters)

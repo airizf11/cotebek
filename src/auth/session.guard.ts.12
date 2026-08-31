@@ -18,7 +18,7 @@ export class SessionGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const authHeader = request.headers['authorization'];
-    console.log('🛡️ [DEBUG NESTJS] Auth Header masuk:', authHeader);
+    // console.log('🛡️ [DEBUG NESTJS] Auth Header masuk:', authHeader);
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw new UnauthorizedException(

@@ -89,4 +89,12 @@ export class CreateOrderDto {
   @IsOptional()
   @IsDateString()
   orderDate?: string;
+
+  @IsOptional()
+  @IsIn(['RECEIVED', 'IN_PROCESS', 'READY', 'DONE', 'CANCELLED'])
+  status?: 'RECEIVED' | 'IN_PROCESS' | 'READY' | 'DONE' | 'CANCELLED';
+
+  @IsOptional()
+  @IsDateString()
+  paidAt?: string;
 }

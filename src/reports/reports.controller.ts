@@ -1,5 +1,6 @@
 // cotebek/src/reports/reports.controller.ts
-import { Controller, Get, Query, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards, Req, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { APP_ROLES } from 'src/common/constants/enums.constant';
@@ -9,6 +10,13 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { OrdersReportsService } from './orders-reports.service';
 import { TransactionsReportsService } from './transactions-reports.service';
 import { NetProfitService } from './net-profit.service';
+import { AppSettingsService } from 'src/app-settings/app-settings.service';
+import { ReportsExcelService } from './reports-excel.service';
+import { ReportsPdfService } from './reports-pdf.service';
+import { ReportQueryDto } from './dto/report-query.dto';
+import { StaffActivityReportsService } from './staff-activity-reports.service';
+import { ExportReportQueryDto } from './dto/export-report-query.dto';
+import { CustomersService } from 'src/customers/customers.service';
 
 @ApiTags('Reports')
 @ApiSecurity('ApiKey')
@@ -21,19 +29,24 @@ export class ReportsController {
     private readonly ordersReportsService: OrdersReportsService,
     private readonly transactionsReportsService: TransactionsReportsService,
     private readonly netProfitService: NetProfitService,
+    private readonly reportsExcelService: ReportsExcelService,
+    private readonly reportsPdfService: ReportsPdfService,
+    private readonly appSettingsService: AppSettingsService,
+    private readonly staffActivityReportsService: StaffActivityReportsService,
+    private readonly customersService: CustomersService,
   ) {}
 
   @Get('summary')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
-  getSummary(
-    @Req() request: any,
-    @Query('startDate') startDate?: string,
-    @Query('endDate') endDate?: string,
-  ) {
+  getSummary(@Req() request: any, @Query() query: ReportQueryDto) {
     // Ambil appId dari satpam (API Key yang lagi dipakai)
     const appId = request.appInfo.id;
 
-    return this.ordersReportsService.getSummary(appId, startDate, endDate);
+    return this.ordersReportsService.getSummary(
+      appId,
+      query.startDate,
+      query.endDate,
+    );
   }
 
   @Get('promo-budget')
@@ -92,6 +105,18 @@ export class ReportsController {
     return this.ordersReportsService.getOverview(request.appInfo.id);
   }
 
+  @Get('status-breakdown')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  getStatusBreakdown(@Req() request: any) {
+    return this.ordersReportsService.getStatusBreakdown(request.appInfo.id);
+  }
+
+  @Get('staff-dashboard')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  getStaffDashboard(@Req() request: any) {
+    return this.ordersReportsService.getStaffDashboard(request.appInfo.id);
+  }
+
   @Get('expense-summary')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   getExpenseSummary(
@@ -120,6 +145,44 @@ export class ReportsController {
     );
   }
 
+  @Get('income-by-category')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  getIncomeByCategory(
+    @Req() request: any,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.transactionsReportsService.getIncomeByCategory(
+      request.appInfo.id,
+      startDate,
+      endDate,
+    );
+  }
+
+  @Get('cash-flow-trend')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  getCashFlowTrend(
+    @Req() request: any,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.transactionsReportsService.getCashFlowTrend(
+      request.appInfo.id,
+      startDate,
+      endDate,
+    );
+  }
+
+  @Get('adjustments')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  getAdjustments(@Req() request: any, @Query() query: ReportQueryDto) {
+    return this.transactionsReportsService.getAdjustments(
+      request.appInfo.id,
+      query.startDate,
+      query.endDate,
+    );
+  }
+
   @Get('net-profit')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   getNetProfit(
@@ -132,5 +195,93 @@ export class ReportsController {
       startDate,
       endDate,
     );
+  }
+
+  @Get('staff-activity')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  async getStaffActivity(@Req() request: any, @Query() query: ReportQueryDto) {
+    const appId = request.appInfo.id;
+    const [orders, transactions] = await Promise.all([
+      this.staffActivityReportsService.getStaffOrderActivity(
+        appId,
+        query.startDate,
+        query.endDate,
+      ),
+      this.staffActivityReportsService.getStaffTransactionActivity(
+        appId,
+        query.startDate,
+        query.endDate,
+      ),
+    ]);
+    return {
+      message: 'Staff activity report retrieved.',
+      data: { orders: orders.data, transactions: transactions.data },
+    };
+  }
+
+  @Get('top-customers')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  getTopCustomers(@Req() request: any, @Query() query: ReportQueryDto) {
+    return this.ordersReportsService.getTopCustomers(
+      request.appInfo.id,
+      query.startDate,
+      query.endDate,
+    );
+  }
+
+  @Get('customer-demographics')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  getCustomerDemographics(@Req() request: any) {
+    return this.customersService.getDemographics(request.appInfo.id);
+  }
+
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  @Get('export')
+  async exportReport(
+    @Req() req: any,
+    @Res() res: Response,
+    @Query() query: ExportReportQueryDto,
+  ) {
+    const {
+      startDate,
+      endDate,
+      compareStartDate,
+      compareEndDate,
+      format = 'xlsx',
+    } = query;
+    const appId = req.appInfo.id;
+    const settings = await this.appSettingsService.findAll(appId);
+    const businessName = String(settings.data.business_name ?? 'CoTE System');
+    const safeName = businessName.replace(/\s+/g, '_');
+
+    if (format === 'pdf') {
+      const buffer = await this.reportsPdfService.generate({
+        appId,
+        businessName,
+        startDate,
+        endDate,
+      });
+      res.set({
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="Laporan_${safeName}_${startDate}_${endDate}.pdf"`,
+      });
+      return res.send(buffer);
+    }
+
+    const buffer = await this.reportsExcelService.generate(
+      appId,
+      businessName,
+      startDate,
+      endDate,
+      compareStartDate,
+      compareEndDate,
+    );
+
+    res.set({
+      'Content-Type':
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="Laporan_${safeName}_${startDate}_${endDate}.xlsx"`,
+    });
+    res.send(buffer);
   }
 }

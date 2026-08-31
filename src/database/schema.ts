@@ -14,7 +14,6 @@ import {
   uniqueIndex,
   index,
 } from 'drizzle-orm/pg-core';
-import type { AdapterAccount } from 'next-auth/adapters';
 
 export const transactionTypeEnum = pgEnum('transaction_type', ['IN', 'OUT']);
 export const txCategoryEnum = pgEnum('transaction_category', [
@@ -73,6 +72,9 @@ export const auditActionEnum = pgEnum('audit_action', [
   // Raw Materials
   'CREATE_RAW_MATERIAL',
   'UPDATE_RAW_MATERIAL',
+  // Attachments
+  'UPLOAD_ATTACHMENT',
+  'DELETE_ATTACHMENT',
 ]);
 export const genderEnum = pgEnum('gender', ['MALE', 'FEMALE', 'OTHER']);
 export const orderStatusEnum = pgEnum('order_status', [
@@ -89,6 +91,23 @@ export const promoScopeEnum = pgEnum('promo_scope', [
   'ALL',
   'SPECIFIC_ITEMS',
   'SPECIFIC_CUSTOMERS',
+]);
+export const businessTypeEnum = pgEnum('business_type', [
+  'JASA',
+  'FNB',
+  'RETAIL',
+  'PERSONAL',
+  'OTHER',
+]);
+export const subscriptionPlanEnum = pgEnum('subscription_plan', [
+  'FREE',
+  'PAID',
+  'RIZIYAN',
+]);
+export const submissionStatusEnum = pgEnum('submission_status', [
+  'PENDING',
+  'APPROVED',
+  'REJECTED',
 ]);
 
 export const users = pgTable('user', {
@@ -113,7 +132,7 @@ export const accounts = pgTable(
     userId: uuid('userId')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    type: text('type').$type<AdapterAccount['type']>().notNull(),
+    type: text('type').notNull(),
     provider: text('provider').notNull(),
     providerAccountId: text('providerAccountId').notNull(),
     refresh_token: text('refresh_token'),
@@ -139,7 +158,7 @@ export const sessions = pgTable('session', {
   expires: timestamp('expires', { mode: 'date' }).notNull(),
 });
 
-export const verificationTokens = pgTable(
+/* export const verificationTokens = pgTable(
   'verificationToken',
   {
     identifier: text('identifier').notNull(),
@@ -149,7 +168,7 @@ export const verificationTokens = pgTable(
   (vt) => ({
     compoundKey: primaryKey({ columns: [vt.identifier, vt.token] }),
   }),
-);
+); */
 
 export const refreshTokens = pgTable('refresh_token', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -167,11 +186,23 @@ export const refreshTokens = pgTable('refresh_token', {
   }).defaultNow(),
 });
 
+export const trackingWords = pgTable('tracking_words', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  word: varchar('word', { length: 30 }).notNull().unique(),
+  language: varchar('language', { length: 5 }).notNull(),
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
 export const apps = pgTable('apps', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: varchar('name', { length: 255 }).notNull(),
   apiKey: varchar('api_key', { length: 255 }).notNull().unique(),
   isActive: boolean('is_active').default(true),
+  subscriptionPlan: subscriptionPlanEnum('plan').default('FREE').notNull(),
   createdAt: timestamp('created_at', {
     withTimezone: true,
     mode: 'date',
@@ -179,6 +210,43 @@ export const apps = pgTable('apps', {
   updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
     .defaultNow()
     .$onUpdate(() => new Date()),
+});
+
+// Planned
+export const apiKeys = pgTable('api_keys', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id, { onDelete: 'cascade' })
+    .notNull(),
+  label: varchar('label', { length: 100 }).notNull(), // e.g. "QuPrint Dashboard", "QuPrint Print Worker"
+  key: varchar('key', { length: 255 }).notNull().unique(),
+  isActive: boolean('is_active').default(true).notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true, mode: 'date' }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'date' }),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+// End Plan
+
+export const appSubmissions = pgTable('app_submissions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .references(() => users.id)
+    .notNull(),
+  businessName: varchar('business_name', { length: 255 }).notNull(),
+  businessType: businessTypeEnum('business_type'),
+  shortDescription: text('short_description'),
+  status: submissionStatusEnum('status').default('PENDING').notNull(),
+  reviewedBy: uuid('reviewed_by').references(() => users.id),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true, mode: 'date' }),
+  rejectionReason: text('rejection_reason'),
+  resultingAppId: uuid('resulting_app_id').references(() => apps.id),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
 });
 
 export const userApps = pgTable('user_apps', {
@@ -397,6 +465,7 @@ export const orders = pgTable('orders', {
   customerId: uuid('customer_id').references(() => customers.id),
   dueDate: timestamp('due_date', { withTimezone: true, mode: 'date' }),
   orderNumber: varchar('order_number', { length: 100 }).notNull(),
+  trackingToken: varchar('tracking_token', { length: 40 }).unique(),
   totalAmount: decimal('total_amount', { precision: 15, scale: 2 }).notNull(),
   totalCogs: decimal('total_cogs', { precision: 15, scale: 2 }).default('0'),
   paymentMethod: varchar('payment_method', { length: 100 }),
@@ -534,3 +603,23 @@ export const docCounters = pgTable(
     uniqCounter: uniqueIndex('uniq_doc_counter').on(t.appId, t.prefix, t.date),
   }),
 );
+
+export const attachments = pgTable('attachments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id, { onDelete: 'cascade' })
+    .notNull(),
+  uploadedBy: uuid('uploaded_by')
+    .references(() => users.id)
+    .notNull(),
+  fileName: text('file_name').notNull(),
+  originalName: text('original_name').notNull(),
+  mimeType: varchar('mime_type', { length: 100 }).notNull(),
+  fileSize: integer('file_size').notNull(),
+  storagePath: text('storage_path').notNull(),
+  note: text('note'),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});

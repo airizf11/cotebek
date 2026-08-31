@@ -22,6 +22,8 @@ import { AuditLogsModule } from './common/audit-logs.module';
 import { TeamMembersModule } from './team-members/team-members.module';
 import { RawMaterialsModule } from './raw-materials/raw-materials.module';
 import { AttachmentsModule } from './attachments/attachments.module';
+import { TrackingWordsModule } from './common/tracking-words.module';
+import { AppSubmissionsModule } from './app-submissions/app-submissions.module';
 
 @Module({
   imports: [
@@ -35,13 +37,13 @@ import { AttachmentsModule } from './attachments/attachments.module';
     ThrottlerModule.forRoot([
       {
         name: 'default',
-        ttl: 30_000, // 60 seconds window
-        limit: 2048, // 100 requests per window (global)
+        ttl: 30_000, // 30 seconds window
+        limit: 3100, // 3100 requests per window (global)
       },
       {
         name: 'strict',
-        ttl: 60_000,
-        limit: 5, // 5 requests per window (for sensitive endpoints)
+        ttl: 30_000,
+        limit: 15, // 15 requests per window (for sensitive endpoints)
       },
     ]),
     ScheduleModule.forRoot(),
@@ -60,6 +62,8 @@ import { AttachmentsModule } from './attachments/attachments.module';
     TeamMembersModule,
     RawMaterialsModule,
     AttachmentsModule,
+    TrackingWordsModule,
+    AppSubmissionsModule,
   ],
   controllers: [AppController],
   providers: [

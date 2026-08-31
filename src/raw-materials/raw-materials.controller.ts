@@ -54,6 +54,12 @@ export class RawMaterialsController {
     @Param('id') id: string,
     @Body() dto: UpdateRawMaterialDto,
   ) {
-    return this.rawMaterialsService.update(req.appInfo.id, id, dto);
+    return this.rawMaterialsService.update(
+      req.appInfo.id,
+      id,
+      dto,
+      req.user?.id,
+      req.ip,
+    );
   }
 }

@@ -142,4 +142,15 @@ export class AppsController {
   getCurrentApp(@Req() req: any) {
     return this.appsService.getCurrentApp(req.appInfo.id);
   }
+
+  @Post('self-serve')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'Self-serve app creation, limited to 1 per user account',
+  })
+  @ApiResponse({ status: 201, description: 'App created successfully.' })
+  @ApiResponse({ status: 409, description: 'User already owns an app.' })
+  selfServeCreate(@Req() req: any, @Body() dto: CreateAppDto) {
+    return this.appsService.selfServeCreateApp(req.user.id, dto, req.ip);
+  }
 }

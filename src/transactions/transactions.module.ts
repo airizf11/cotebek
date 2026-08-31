@@ -9,5 +9,6 @@ import { AuthModule } from 'src/auth/auth.module';
   imports: [AuthModule, AuditModule],
   controllers: [TransactionsController],
   providers: [TransactionsService],
+  exports: [TransactionsService],
 })
 export class TransactionsModule {}

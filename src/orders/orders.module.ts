@@ -5,9 +5,17 @@ import { OrdersController } from './orders.controller';
 import { AuthModule } from 'src/auth/auth.module';
 import { AuditModule } from 'src/common/audit.module';
 import { PromosModule } from 'src/promos/promos.module';
+import { TransactionsModule } from 'src/transactions/transactions.module';
+import { TrackingWordsModule } from 'src/common/tracking-words.module';
 
 @Module({
-  imports: [AuthModule, AuditModule, PromosModule],
+  imports: [
+    AuthModule,
+    AuditModule,
+    PromosModule,
+    TransactionsModule,
+    TrackingWordsModule,
+  ],
   controllers: [OrdersController],
   providers: [OrdersService],
 })

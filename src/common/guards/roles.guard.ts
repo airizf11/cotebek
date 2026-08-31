@@ -40,7 +40,9 @@ export class RolesGuard implements CanActivate {
     if (!appInfo?.id) return true;
 
     // Ada @Roles() dan ada appInfo → user wajib login
-    if (!user?.id) return true;
+    if (!user?.id) {
+      throw new ForbiddenException('Authentication required for this action.');
+    }
 
     // Cek membership & role user di app ini
     const membership = await this.db

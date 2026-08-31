@@ -16,11 +16,14 @@ import * as schema from '../database/schema';
 import { AuditService } from 'src/common/services/audit.service';
 import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
 import { QueryOrderDto } from './dto/query-order.dto';
-import { eq, gte, lte, and, desc, count, sql } from 'drizzle-orm';
+import { eq, gte, lte, and, desc, count, sql, ne } from 'drizzle-orm';
 import { paginate } from 'src/common/utils/paginate.util';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { PromosService } from 'src/promos/promos.service';
 import { generateDocNumber } from 'src/common/utils/doc-number.util';
+import { TransactionsService } from 'src/transactions/transactions.service';
+import { TrackingWordsService } from 'src/common/services/tracking-words.service';
+import { generateTrackingToken } from 'src/common/utils/tracking-token.util';
 
 // Status transition rules
 const ALLOWED_TRANSITIONS: Record<string, string[]> = {
@@ -38,6 +41,8 @@ export class OrdersService {
     @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
     private auditService: AuditService,
     private promosService: PromosService,
+    private transactionsService: TransactionsService,
+    private trackingWordsService: TrackingWordsService,
   ) {}
 
   async create(
@@ -47,6 +52,32 @@ export class OrdersService {
     ipAddress?: string | null,
   ) {
     try {
+      let callerRole: string | undefined;
+      if (handledBy) {
+        const roleRow = await this.db
+          .select({ role: schema.userApps.role })
+          .from(schema.userApps)
+          .where(
+            and(
+              eq(schema.userApps.userId, handledBy),
+              eq(schema.userApps.appId, appId),
+            ),
+          )
+          .limit(1);
+        callerRole = roleRow[0]?.role;
+      }
+
+      const isBackdating = !!(
+        dto.orderDate ||
+        dto.paidAt ||
+        (dto.status && dto.status !== 'RECEIVED')
+      );
+      if (isBackdating && callerRole !== 'ADMIN' && callerRole !== 'OWNER') {
+        throw new ForbiddenException(
+          'Only Admin/Owner can backdate orders or set an initial status.',
+        );
+      }
+
       let teamMemberId: string | null = null;
       if (dto.teamMemberId) {
         const member = await this.db
@@ -66,7 +97,7 @@ export class OrdersService {
 
         // Lapis 1: STAFF cuma boleh pilih dirinya sendiri, atau anggota
         // yang gak punya akun (gak ada userId nempel). OWNER/ADMIN bebas.
-        if (handledBy) {
+        /* if (handledBy) {
           const callerRole = await this.db
             .select({ role: schema.userApps.role })
             .from(schema.userApps)
@@ -87,6 +118,15 @@ export class OrdersService {
               'Staff can only log entries under their own name or a team member without a linked account.',
             );
           }
+        } */
+
+        const isSelf = member[0].userId === handledBy;
+        const isUnlinked = member[0].userId === null;
+
+        if (callerRole === 'STAFF' && !isSelf && !isUnlinked) {
+          throw new ForbiddenException(
+            'Staff can only log entries under their own name or a team member without a linked account.',
+          );
         }
 
         teamMemberId = dto.teamMemberId;
@@ -95,7 +135,18 @@ export class OrdersService {
       const { order: result, orderNumber } = await this.db.transaction(
         async (tx) => {
           // doc number — sudah fix #1, tetap di sini
-          const orderNumber = await generateDocNumber(tx, appId, 'order');
+          const orderNumber = await generateDocNumber(
+            tx,
+            appId,
+            'order',
+            dto.orderDate,
+          );
+          const trackingToken = await generateTrackingToken(
+            tx,
+            this.trackingWordsService,
+          );
+
+          const paymentStatus = dto.paymentStatus ?? 'UNPAID';
 
           // Fix #2: promo validation dipindah ke DALAM transaction, pass tx
           let promoId: string | null = null;
@@ -128,18 +179,26 @@ export class OrdersService {
               handledBy: handledBy ?? null,
               teamMemberId,
               orderNumber,
+              trackingToken,
               totalAmount: dto.totalAmount.toString(),
               totalCogs: dto.totalCogs.toString(),
-              status: 'RECEIVED',
+              // status: 'RECEIVED',
+              status: dto.status ?? 'RECEIVED',
               dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
               metadata: dto.metadata,
               promoId,
               discountAmount: discountAmount.toString(),
               finalAmount: finalAmount.toString(),
               paymentMethod: dto.paymentMethod,
-              paymentStatus: dto.paymentStatus ?? 'PAID',
+              paymentStatus,
               paidAt:
-                (dto.paymentStatus ?? 'PAID') === 'PAID' ? new Date() : null,
+                paymentStatus === 'PAID'
+                  ? dto.paidAt
+                    ? new Date(dto.paidAt)
+                    : dto.orderDate
+                      ? new Date(dto.orderDate)
+                      : new Date()
+                  : null,
               createdAt: dto.orderDate ? new Date(dto.orderDate) : undefined,
             })
             .returning();
@@ -159,8 +218,8 @@ export class OrdersService {
 
           await tx.insert(schema.orderItems).values(itemsToInsert);
 
-          if ((dto.paymentStatus ?? 'PAID') === 'PAID') {
-            await tx.insert(schema.transactions).values({
+          if (paymentStatus === 'PAID') {
+            await this.transactionsService.recordInternal(tx, {
               appId,
               type: 'IN',
               category: 'SALES',
@@ -220,6 +279,7 @@ export class OrdersService {
       limit = 20,
       offset,
       status,
+      paymentStatus,
       startDate,
       endDate,
       customerId,
@@ -227,6 +287,8 @@ export class OrdersService {
 
     const filters = [eq(schema.orders.appId, appId)];
     if (status) filters.push(eq(schema.orders.status, status as any));
+    if (paymentStatus)
+      filters.push(eq(schema.orders.paymentStatus, paymentStatus));
     if (customerId) filters.push(eq(schema.orders.customerId, customerId));
     if (startDate)
       filters.push(gte(schema.orders.createdAt, new Date(startDate)));
@@ -289,6 +351,7 @@ export class OrdersService {
       .select({
         id: schema.orders.id,
         orderNumber: schema.orders.orderNumber,
+        trackingToken: schema.orders.trackingToken,
         status: schema.orders.status,
         totalAmount: schema.orders.totalAmount,
         totalCogs: schema.orders.totalCogs,
@@ -352,6 +415,84 @@ export class OrdersService {
     };
   }
 
+  async markAsPaid(
+    appId: string,
+    id: string,
+    paymentMethod?: string,
+    userId?: string | null,
+    ipAddress?: string | null,
+  ) {
+    const order = await this.db
+      .select()
+      .from(schema.orders)
+      .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Order not found.');
+
+    const finalAmount = order[0].finalAmount;
+    if (finalAmount === null) {
+      throw new BadRequestException('Order has no valid final amount.');
+    }
+
+    const finalMethod = paymentMethod ?? order[0].paymentMethod;
+
+    const updated = await this.db.transaction(async (tx) => {
+      const result = await tx
+        .update(schema.orders)
+        .set({
+          paymentStatus: 'PAID',
+          paidAt: new Date(),
+          paymentMethod: finalMethod,
+        })
+        .where(
+          and(
+            eq(schema.orders.id, id),
+            eq(schema.orders.appId, appId),
+            eq(schema.orders.paymentStatus, 'UNPAID'),
+            ne(schema.orders.status, 'CANCELLED'),
+          ),
+        )
+        .returning({ id: schema.orders.id });
+
+      if (result.length === 0) return null;
+
+      await this.transactionsService.recordInternal(tx, {
+        appId,
+        type: 'IN',
+        category: 'SALES',
+        amount: finalAmount,
+        paymentMethod: finalMethod,
+        description: `Sales for ${order[0].orderNumber}`,
+        referenceId: id,
+      });
+
+      return result[0];
+    });
+
+    if (!updated) {
+      throw new BadRequestException(
+        'Order could not be marked as paid — it may already be paid or has been cancelled.',
+      );
+    }
+
+    await this.auditService.log({
+      appId,
+      userId: userId ?? null,
+      action: AUDIT_ACTIONS.MARK_ORDER_PAID,
+      entity: 'orders',
+      entityId: id,
+      before: { paymentStatus: 'UNPAID' },
+      after: { paymentStatus: 'PAID', paymentMethod: finalMethod },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return {
+      message: 'Order marked as paid.',
+      data: { id, paymentStatus: 'PAID' },
+    };
+  }
+
   async updateStatus(
     appId: string,
     id: string,
@@ -367,32 +508,42 @@ export class OrdersService {
 
     if (!order[0]) throw new NotFoundException('Order not found.');
 
-    const currentStatus = order[0].status as string;
+    const currentStatus = order[0].status;
     const allowed = ALLOWED_TRANSITIONS[currentStatus] ?? [];
 
-    // ✅ Guard: hanya allow forward transition
     if (!allowed.includes(dto.status)) {
       throw new BadRequestException(
         `Cannot transition from ${currentStatus} to ${dto.status}. Allowed: ${allowed.join(', ') || 'none (terminal status)'}`,
       );
     }
 
-    await this.db.transaction(async (tx) => {
-      await tx
+    const finalAmount = order[0].finalAmount;
+
+    const updated = await this.db.transaction(async (tx) => {
+      const result = await tx
         .update(schema.orders)
         .set({ status: dto.status })
-        .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)));
+        .where(
+          and(
+            eq(schema.orders.id, id),
+            eq(schema.orders.appId, appId),
+            eq(schema.orders.status, currentStatus), // guard: gagal kalau status udah berubah sejak dibaca
+          ),
+        )
+        .returning({
+          id: schema.orders.id,
+          paymentStatus: schema.orders.paymentStatus, // ambil paymentStatus TERKINI (bukan yang dibaca duluan)
+        });
 
-      // Order dibatalkan & sempet ada duit masuk (finalAmount > 0) →
-      // bikin entri pembalik biar ledger tetep akurat, gak diam-diam bolong.
-      const finalAmount = order[0].finalAmount;
+      if (result.length === 0) return null;
+
       if (
         dto.status === 'CANCELLED' &&
-        order[0].paymentStatus === 'PAID' &&
+        result[0].paymentStatus === 'PAID' && // pakai nilai fresh, bukan order[0] yang udah stale
         finalAmount !== null &&
         Number(finalAmount) > 0
       ) {
-        await tx.insert(schema.transactions).values({
+        await this.transactionsService.recordInternal(tx, {
           appId,
           type: 'OUT',
           category: 'ADJUSTMENT',
@@ -402,7 +553,15 @@ export class OrdersService {
           referenceId: id,
         });
       }
+
+      return result[0];
     });
+
+    if (!updated) {
+      throw new BadRequestException(
+        'Order status changed by another request — please refresh and try again.',
+      );
+    }
 
     await this.auditService.log({
       appId,
@@ -524,12 +683,25 @@ export class OrdersService {
     };
   }
 
+  async trackOrderByToken(trackingToken: string) {
+    const order = await this.db
+      .select({ orderNumber: schema.orders.orderNumber })
+      .from(schema.orders)
+      .where(eq(schema.orders.trackingToken, trackingToken))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Tracking token not found.');
+
+    return this.trackOrder(order[0].orderNumber);
+  }
+
   async getReceiptData(appId: string, id: string) {
     // Ambil order + customer sekaligus
     const order = await this.db
       .select({
         id: schema.orders.id,
         orderNumber: schema.orders.orderNumber,
+        trackingToken: schema.orders.trackingToken,
         status: schema.orders.status,
         totalAmount: schema.orders.totalAmount,
         discountAmount: schema.orders.discountAmount,
@@ -542,12 +714,19 @@ export class OrdersService {
         createdAt: schema.orders.createdAt,
         customerName: schema.customers.name,
         customerPhone: schema.customers.phone,
+        teamMemberName: schema.teamMembers.name,
+        handledByUserName: schema.users.name,
       })
       .from(schema.orders)
       .leftJoin(
         schema.customers,
         eq(schema.orders.customerId, schema.customers.id),
       )
+      .leftJoin(
+        schema.teamMembers,
+        eq(schema.orders.teamMemberId, schema.teamMembers.id),
+      )
+      .leftJoin(schema.users, eq(schema.orders.handledBy, schema.users.id))
       .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)))
       .limit(1);
 
@@ -600,10 +779,13 @@ export class OrdersService {
         },
         order: {
           orderNumber: o.orderNumber,
+          trackingToken: o.trackingToken,
           status: o.status,
           paymentMethod: o.paymentMethod,
+          paymentStatus: o.paymentStatus,
           dueDate: o.dueDate,
           createdAt: o.createdAt,
+          handledByName: o.teamMemberName ?? o.handledByUserName ?? null,
         },
         customer: {
           name: o.customerName ?? null,
@@ -622,72 +804,6 @@ export class OrdersService {
           total: Number(o.finalAmount ?? o.totalAmount),
         },
       },
-    };
-  }
-
-  async markAsPaid(
-    appId: string,
-    id: string,
-    paymentMethod?: string,
-    userId?: string | null,
-    ipAddress?: string | null,
-  ) {
-    const order = await this.db
-      .select()
-      .from(schema.orders)
-      .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)))
-      .limit(1);
-
-    if (!order[0]) throw new NotFoundException('Order not found.');
-    if (order[0].paymentStatus === 'PAID') {
-      throw new BadRequestException('Order is already paid.');
-    }
-    if (order[0].status === 'CANCELLED') {
-      throw new BadRequestException('Order is already cancelled.');
-    }
-
-    const finalMethod = paymentMethod ?? order[0].paymentMethod;
-
-    const finalAmount = order[0].finalAmount;
-    if (finalAmount === null) {
-      throw new BadRequestException('Order has no valid final amount.');
-    }
-
-    await this.db.transaction(async (tx) => {
-      await tx
-        .update(schema.orders)
-        .set({
-          paymentStatus: 'PAID',
-          paidAt: new Date(),
-          paymentMethod: finalMethod,
-        })
-        .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)));
-
-      await tx.insert(schema.transactions).values({
-        appId,
-        type: 'IN',
-        category: 'SALES',
-        amount: finalAmount,
-        paymentMethod: finalMethod,
-        description: `Sales for ${order[0].orderNumber}`,
-        referenceId: id,
-      });
-    });
-
-    await this.auditService.log({
-      appId,
-      userId: userId ?? null,
-      action: AUDIT_ACTIONS.MARK_ORDER_PAID,
-      entity: 'orders',
-      entityId: id,
-      before: { paymentStatus: 'UNPAID' },
-      after: { paymentStatus: 'PAID', paymentMethod: finalMethod },
-      ipAddress: ipAddress ?? null,
-    });
-
-    return {
-      message: 'Order marked as paid.',
-      data: { id, paymentStatus: 'PAID' },
     };
   }
 }

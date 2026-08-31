@@ -6,6 +6,8 @@ import {
   HttpCode,
   HttpStatus,
   Req,
+  UseGuards,
+  Get,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
@@ -14,6 +16,7 @@ import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { LoginDto } from './dto/login.dto';
 import { Throttle } from '@nestjs/throttler';
 import { GoogleLoginDto } from './dto/google-login.dto';
+import { DualAuthGuard } from './dual-auth/dual-auth.guard';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -59,5 +62,19 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Logged out successfully.' })
   logout(@Body() dto: LogoutDto) {
     return this.authService.logout(dto.refreshToken);
+  }
+
+  @UseGuards(DualAuthGuard)
+  @Get('membership')
+  async getMembership(@Req() req: any) {
+    if (!req.user?.id || !req.appInfo?.id) {
+      return { data: { isMember: false, role: null } };
+    }
+
+    const membership = await this.authService.getMembership(
+      req.appInfo.id,
+      req.user.id,
+    );
+    return { data: membership };
   }
 }

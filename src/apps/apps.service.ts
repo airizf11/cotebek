@@ -62,6 +62,7 @@ export class AppsService {
       await tx.insert(schema.appSettings).values([
         { appId, key: 'order_prefix', value: 'ORD' },
         { appId, key: 'tx_prefix', value: 'TRX' },
+        { appId, key: 'business_name', value: dto.name },
       ]);
 
       return newApp[0];
@@ -376,5 +377,31 @@ export class AppsService {
     if (!app[0]) throw new NotFoundException('App not found.');
 
     return { message: 'Current app retrieved.', data: app[0] };
+  }
+
+  async selfServeCreateApp(
+    userId: string,
+    dto: CreateAppDto,
+    ipAddress?: string | null,
+  ) {
+    const existingOwnership = await this.db
+      .select({ id: schema.userApps.id })
+      .from(schema.userApps)
+      .where(
+        and(
+          eq(schema.userApps.userId, userId),
+          eq(schema.userApps.role, APP_ROLES.OWNER),
+          eq(schema.userApps.status, JOIN_STATUS.ACTIVE),
+        ),
+      )
+      .limit(1);
+
+    if (existingOwnership[0]) {
+      throw new ConflictException(
+        'You already own an app. Contact admin for additional apps.',
+      );
+    }
+
+    return this.createAppWithOwner(userId, dto, ipAddress);
   }
 }

@@ -304,4 +304,81 @@ export class CustomersService {
       throw err;
     }
   }
+
+  async getDemographics(appId: string) {
+    const rows = await this.db
+      .select({
+        gender: schema.customers.gender,
+        city: schema.customers.city,
+        birthDate: schema.customers.birthDate,
+      })
+      .from(schema.customers)
+      .where(eq(schema.customers.appId, appId));
+
+    // Gender breakdown
+    const genderBreakdown: Record<string, number> = {
+      MALE: 0,
+      FEMALE: 0,
+      OTHER: 0,
+      UNSPECIFIED: 0,
+    };
+    rows.forEach((r) => {
+      genderBreakdown[r.gender ?? 'UNSPECIFIED']++;
+    });
+
+    // Top cities
+    const cityCounts = new Map<string, number>();
+    let noCityCount = 0;
+    rows.forEach((r) => {
+      if (!r.city) {
+        noCityCount++;
+        return;
+      }
+      cityCounts.set(r.city, (cityCounts.get(r.city) ?? 0) + 1);
+    });
+    const sortedCities = [...cityCounts.entries()].sort((a, b) => b[1] - a[1]);
+    const topCities = sortedCities
+      .slice(0, 10)
+      .map(([city, count]) => ({ city, count }));
+    const otherCitiesCount = sortedCities
+      .slice(10)
+      .reduce((sum, [, c]) => sum + c, 0);
+    if (otherCitiesCount > 0)
+      topCities.push({ city: 'Lainnya', count: otherCitiesCount });
+    if (noCityCount > 0)
+      topCities.push({ city: 'Tidak diisi', count: noCityCount });
+
+    // Age brackets
+    const ageBrackets: Record<string, number> = {
+      '<18': 0,
+      '18-25': 0,
+      '26-35': 0,
+      '36-45': 0,
+      '46+': 0,
+      unknown: 0,
+    };
+    const now = new Date();
+    rows.forEach((r) => {
+      if (!r.birthDate) {
+        ageBrackets.unknown++;
+        return;
+      }
+      const age = now.getFullYear() - r.birthDate.getFullYear();
+      if (age < 18) ageBrackets['<18']++;
+      else if (age <= 25) ageBrackets['18-25']++;
+      else if (age <= 35) ageBrackets['26-35']++;
+      else if (age <= 45) ageBrackets['36-45']++;
+      else ageBrackets['46+']++;
+    });
+
+    return {
+      message: 'Customer demographics retrieved.',
+      data: {
+        totalCustomers: rows.length,
+        genderBreakdown,
+        topCities,
+        ageBrackets,
+      },
+    };
+  }
 }

@@ -16,28 +16,42 @@ import {
   isNotNull,
   SQL,
 } from 'drizzle-orm';
+import { AppSettingsService } from 'src/app-settings/app-settings.service';
+import { SETTINGS_KEYS } from 'src/common/constants/settings.constant';
 
 @Injectable()
 export class OrdersReportsService {
-  constructor(@Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>) {}
+  constructor(
+    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+    private appSettingsService: AppSettingsService,
+  ) {}
 
-  // ─── Private Helper ───────────────────────────────────────────────
   private buildDateFilters(
     column: Parameters<typeof gte>[0],
     startDate?: string,
     endDate?: string,
   ): SQL[] {
     const filters: SQL[] = [];
-    if (startDate) filters.push(gte(column, new Date(startDate)));
+
+    // V1
+    /* if (startDate) filters.push(gte(column, new Date(startDate)));
     if (endDate) {
       const end = new Date(endDate);
       end.setHours(23, 59, 59, 999);
       filters.push(lte(column, end));
+    } */
+
+    // V2 (ntah how bedanya)
+    if (startDate) {
+      filters.push(gte(column, new Date(`${startDate}T00:00:00+07:00`)));
     }
+    if (endDate) {
+      filters.push(lte(column, new Date(`${endDate}T23:59:59.999+07:00`)));
+    }
+
     return filters;
   }
 
-  // ─── Methods ───
   async getSummary(appId: string, startDate?: string, endDate?: string) {
     const filters = [
       eq(schema.orders.appId, appId),
@@ -91,7 +105,7 @@ export class OrdersReportsService {
       .limit(10);
 
     return {
-      message: 'Top 5 best-selling items successfully retrieved.',
+      message: 'Top 10 best-selling items successfully retrieved.',
       data: result.map((item) => ({
         itemName: item.itemName,
         totalSold: Number(item.totalSold || 0),
@@ -133,10 +147,51 @@ export class OrdersReportsService {
     };
   }
 
+  async getPromoBudget(appId: string, startDate?: string, endDate?: string) {
+    const baseFilters = [
+      eq(schema.orders.appId, appId),
+      ne(schema.orders.status, 'CANCELLED'),
+      eq(schema.orders.paymentStatus, 'PAID'),
+      ...this.buildDateFilters(schema.orders.createdAt, startDate, endDate),
+    ];
+
+    const [totals, promoOnly] = await Promise.all([
+      this.db
+        .select({
+          totalDiscount: sum(schema.orders.discountAmount),
+          grossAmount: sum(schema.orders.totalAmount),
+        })
+        .from(schema.orders)
+        .where(and(...baseFilters)),
+
+      this.db
+        .select({ ordersWithPromo: count(schema.orders.id) })
+        .from(schema.orders)
+        .where(and(...baseFilters, isNotNull(schema.orders.promoId))),
+    ]);
+
+    const totalDiscount = Number(totals[0].totalDiscount || 0);
+    const grossAmount = Number(totals[0].grossAmount || 0);
+
+    return {
+      message: 'Promo budget summary successfully retrieved.',
+      data: {
+        totalDiscount,
+        ordersWithPromo: Number(promoOnly[0].ordersWithPromo || 0),
+        discountPercentage:
+          grossAmount === 0
+            ? '0.0%'
+            : ((totalDiscount / grossAmount) * 100).toFixed(1) + '%',
+      },
+    };
+  }
+
   async getPaymentMethods(appId: string, startDate?: string, endDate?: string) {
     const filters = [
       eq(schema.transactions.appId, appId),
-      ne(schema.transactions.category, 'ADJUSTMENT'),
+      eq(schema.transactions.paymentStatus, 'PAID'),
+      eq(schema.transactions.category, 'SALES'),
+      // ne(schema.transactions.category, 'ADJUSTMENT'),
       ...this.buildDateFilters(
         schema.transactions.createdAt,
         startDate,
@@ -189,6 +244,7 @@ export class OrdersReportsService {
       totalOrders,
       totalRevenue,
       totalCustomers,
+      unpaidStats,
     ] = await Promise.all([
       this.db
         .select({ count: count() })
@@ -196,6 +252,7 @@ export class OrdersReportsService {
         .where(
           and(
             eq(schema.orders.appId, appId),
+            ne(schema.orders.status, 'CANCELLED'),
             gte(schema.orders.createdAt, startOfToday),
             lte(schema.orders.createdAt, endOfToday),
           ),
@@ -220,14 +277,20 @@ export class OrdersReportsService {
         .where(
           and(
             eq(schema.orders.appId, appId),
-            sql`${schema.orders.status} NOT IN ('DONE', 'CANCELLED')`,
+            ne(schema.orders.status, 'DONE'),
+            ne(schema.orders.status, 'CANCELLED'),
           ),
         ),
 
       this.db
         .select({ count: count() })
         .from(schema.orders)
-        .where(eq(schema.orders.appId, appId)),
+        .where(
+          and(
+            eq(schema.orders.appId, appId),
+            ne(schema.orders.status, 'CANCELLED'),
+          ),
+        ),
 
       this.db
         .select({ total: sum(schema.orders.finalAmount) })
@@ -244,6 +307,20 @@ export class OrdersReportsService {
         .select({ count: count() })
         .from(schema.customers)
         .where(eq(schema.customers.appId, appId)),
+
+      this.db
+        .select({
+          count: count(),
+          totalAmount: sum(schema.orders.finalAmount),
+        })
+        .from(schema.orders)
+        .where(
+          and(
+            eq(schema.orders.appId, appId),
+            eq(schema.orders.paymentStatus, 'UNPAID'),
+            ne(schema.orders.status, 'CANCELLED'),
+          ),
+        ),
     ]);
 
     return {
@@ -255,44 +332,160 @@ export class OrdersReportsService {
         totalOrders: totalOrders[0]?.count ?? 0,
         totalRevenue: Number(totalRevenue[0]?.total ?? 0),
         totalCustomers: totalCustomers[0]?.count ?? 0,
+        unpaidOrders: unpaidStats[0]?.count ?? 0,
+        unpaidAmount: Number(unpaidStats[0]?.totalAmount ?? 0),
       },
     };
   }
 
-  async getPromoBudget(appId: string, startDate?: string, endDate?: string) {
-    const baseFilters = [
+  async getStatusBreakdown(appId: string) {
+    const rows = await this.db
+      .select({
+        status: schema.orders.status,
+        count: count(schema.orders.id),
+      })
+      .from(schema.orders)
+      .where(eq(schema.orders.appId, appId))
+      .groupBy(schema.orders.status);
+
+    const breakdown: Record<string, number> = {
+      RECEIVED: 0,
+      IN_PROCESS: 0,
+      READY: 0,
+      DONE: 0,
+      CANCELLED: 0,
+    };
+
+    rows.forEach((r) => {
+      breakdown[r.status] = Number(r.count);
+    });
+
+    return {
+      message: 'Order status breakdown retrieved.',
+      data: breakdown,
+    };
+  }
+
+  async getStaffDashboard(appId: string) {
+    const windowDays = await this.appSettingsService.getValue<number>(
+      appId,
+      SETTINGS_KEYS.DASHBOARD_WINDOW_DAYS,
+      7,
+    );
+    const safeWindowDays = Number(windowDays) || 7;
+
+    const since = new Date();
+    since.setDate(since.getDate() - safeWindowDays);
+    since.setHours(0, 0, 0, 0);
+
+    const [statusRows, paymentRows, ordersInWindow] = await Promise.all([
+      this.db
+        .select({
+          status: schema.orders.status,
+          count: count(schema.orders.id),
+        })
+        .from(schema.orders)
+        .where(
+          and(
+            eq(schema.orders.appId, appId),
+            gte(schema.orders.createdAt, since),
+          ),
+        )
+        .groupBy(schema.orders.status),
+
+      this.db
+        .select({
+          paymentStatus: schema.orders.paymentStatus,
+          count: count(schema.orders.id),
+        })
+        .from(schema.orders)
+        .where(
+          and(
+            eq(schema.orders.appId, appId),
+            ne(schema.orders.status, 'CANCELLED'),
+            gte(schema.orders.createdAt, since),
+          ),
+        )
+        .groupBy(schema.orders.paymentStatus),
+
+      this.db
+        .select({ count: count() })
+        .from(schema.orders)
+        .where(
+          and(
+            eq(schema.orders.appId, appId),
+            // ne(schema.orders.status, 'CANCELLED'),
+            gte(schema.orders.createdAt, since),
+          ),
+        ),
+    ]);
+
+    const statusBreakdown: Record<string, number> = {
+      RECEIVED: 0,
+      IN_PROCESS: 0,
+      READY: 0,
+      DONE: 0,
+      CANCELLED: 0,
+    };
+
+    statusRows.forEach((r) => {
+      statusBreakdown[r.status] = Number(r.count);
+    });
+
+    /* statusRows.forEach((r) => {
+      breakdown[r.status] = Number(r.count);
+    }); */
+
+    const paymentBreakdown = { PAID: 0, UNPAID: 0 };
+    paymentRows.forEach((r) => {
+      paymentBreakdown[r.paymentStatus] = Number(r.count);
+    });
+
+    return {
+      message: 'Staff dashboard retrieved.',
+      data: {
+        windowDays: safeWindowDays,
+        totalOrders: ordersInWindow[0]?.count ?? 0,
+        statusBreakdown,
+        paymentBreakdown,
+      },
+    };
+  }
+
+  async getTopCustomers(appId: string, startDate?: string, endDate?: string) {
+    const filters = [
       eq(schema.orders.appId, appId),
+      ne(schema.orders.status, 'CANCELLED'),
+      eq(schema.orders.paymentStatus, 'PAID'),
+      isNotNull(schema.orders.customerId),
       ...this.buildDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 
-    const [totals, promoOnly] = await Promise.all([
-      this.db
-        .select({
-          totalDiscount: sum(schema.orders.discountAmount),
-          grossAmount: sum(schema.orders.totalAmount),
-        })
-        .from(schema.orders)
-        .where(and(...baseFilters)),
-
-      this.db
-        .select({ ordersWithPromo: count(schema.orders.id) })
-        .from(schema.orders)
-        .where(and(...baseFilters, isNotNull(schema.orders.promoId))),
-    ]);
-
-    const totalDiscount = Number(totals[0].totalDiscount || 0);
-    const grossAmount = Number(totals[0].grossAmount || 0);
+    const result = await this.db
+      .select({
+        customerId: schema.orders.customerId,
+        customerName: schema.customers.name,
+        totalOrders: count(schema.orders.id),
+        totalSpent: sum(schema.orders.finalAmount),
+      })
+      .from(schema.orders)
+      .innerJoin(
+        schema.customers,
+        eq(schema.orders.customerId, schema.customers.id),
+      )
+      .where(and(...filters))
+      .groupBy(schema.orders.customerId, schema.customers.name)
+      .orderBy(desc(sum(schema.orders.finalAmount)))
+      .limit(10);
 
     return {
-      message: 'Promo budget summary successfully retrieved.',
-      data: {
-        totalDiscount,
-        ordersWithPromo: Number(promoOnly[0].ordersWithPromo || 0),
-        discountPercentage:
-          grossAmount === 0
-            ? '0.0%'
-            : ((totalDiscount / grossAmount) * 100).toFixed(1) + '%',
-      },
+      message: 'Top 10 customers successfully retrieved.',
+      data: result.map((r) => ({
+        customerId: r.customerId,
+        customerName: r.customerName,
+        totalOrders: Number(r.totalOrders),
+        totalSpent: Number(r.totalSpent || 0),
+      })),
     };
   }
 }

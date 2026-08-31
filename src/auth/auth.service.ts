@@ -8,7 +8,10 @@ import * as schema from '../database/schema';
 import { eq, and, gt, lt } from 'drizzle-orm';
 import * as crypto from 'crypto';
 import { AuditService } from 'src/common/services/audit.service';
-import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
+import {
+  AUDIT_ACTIONS,
+  JOIN_STATUS,
+} from 'src/common/constants/enums.constant';
 import * as bcrypt from 'bcrypt';
 import { OAuth2Client, TokenPayload } from 'google-auth-library';
 
@@ -27,7 +30,11 @@ export class AuthService {
   }
 
   // ─── Generate token pair ───────────────────────────────────────────
-  generateAccessToken(payload: { sub: string; email: string; role?: string }) {
+  generateAccessToken(payload: {
+    sub: string;
+    email: string;
+    name?: string | null;
+  }) {
     return this.jwtService.sign(payload, {
       secret: this.config.get<string>('JWT_SECRET'),
       expiresIn: '15m',
@@ -150,6 +157,7 @@ export class AuthService {
     const accessToken = this.generateAccessToken({
       sub: user.id,
       email: user.email,
+      name: user.name,
     });
     const refreshToken = this.generateRefreshToken();
     await this.saveRefreshToken(user.id, refreshToken);
@@ -209,20 +217,28 @@ export class AuthService {
       .limit(1);
 
     let userId: string;
+    let userName: string | null = null;
 
     if (linkedAccount[0]) {
       userId = linkedAccount[0].userId;
+      const existing = await this.db
+        .select({ name: schema.users.name })
+        .from(schema.users)
+        .where(eq(schema.users.id, userId))
+        .limit(1);
+      userName = existing[0]?.name ?? null;
     } else {
       // 2. Belum pernah — cek apakah user dengan email ini sudah ada
       //    (misal dulu daftar manual, sekarang link akun Google)
       const existingUser = await this.db
-        .select({ id: schema.users.id })
+        .select({ id: schema.users.id, name: schema.users.name })
         .from(schema.users)
         .where(eq(schema.users.email, email))
         .limit(1);
 
       if (existingUser[0]) {
         userId = existingUser[0].id;
+        userName = existingUser[0].name;
       } else {
         // 3. User baru sepenuhnya
         const newUser = await this.db
@@ -233,9 +249,10 @@ export class AuthService {
             image: payload.picture ?? null,
             emailVerified: new Date(),
           })
-          .returning({ id: schema.users.id });
+          .returning({ id: schema.users.id, name: schema.users.name });
 
         userId = newUser[0].id;
+        userName = newUser[0].name;
       }
 
       // Link akun Google ke user (baru atau existing)
@@ -270,9 +287,24 @@ export class AuthService {
         name: payload.name ?? email,
         userId,
       });
+
+      await this.auditService.log({
+        appId: invite.appId,
+        userId,
+        action: AUDIT_ACTIONS.APPROVE_MEMBER,
+        entity: 'user_apps',
+        entityId: userId,
+        before: null,
+        after: { role: invite.role, source: 'auto_accept_on_login' },
+        ipAddress: ipAddress ?? null,
+      });
     }
 
-    const accessToken = this.generateAccessToken({ sub: userId, email });
+    const accessToken = this.generateAccessToken({
+      sub: userId,
+      email,
+      name: userName,
+    });
     const refreshToken = this.generateRefreshToken();
     await this.saveRefreshToken(userId, refreshToken);
 
@@ -291,5 +323,21 @@ export class AuthService {
       message: 'Login successful.',
       data: { accessToken, refreshToken },
     };
+  }
+
+  async getMembership(appId: string, userId: string) {
+    const rows = await this.db
+      .select({ role: schema.userApps.role })
+      .from(schema.userApps)
+      .where(
+        and(
+          eq(schema.userApps.userId, userId),
+          eq(schema.userApps.appId, appId),
+          eq(schema.userApps.status, JOIN_STATUS.ACTIVE),
+        ),
+      )
+      .limit(1);
+
+    return { isMember: !!rows[0], role: rows[0]?.role ?? null };
   }
 }

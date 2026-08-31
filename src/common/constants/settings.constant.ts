@@ -23,6 +23,9 @@ export const SETTINGS_KEYS = {
 
   // Receipt
   RECEIPT_FOOTER: 'receipt_footer',
+
+  // Dashboard
+  DASHBOARD_WINDOW_DAYS: 'dashboard_window_days',
 } as const;
 
 export type SettingsKey = (typeof SETTINGS_KEYS)[keyof typeof SETTINGS_KEYS];

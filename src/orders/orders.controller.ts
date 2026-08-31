@@ -27,13 +27,14 @@ import { APP_ROLES } from 'src/common/constants/enums.constant';
 import { Public } from 'src/common/decorators/public.decorator';
 import { SkipThrottle } from '@nestjs/throttler';
 import { MarkPaidDto } from './dto/mark-paid.dto';
+import { RolesGuard } from 'src/common/guards/roles.guard';
 
 @ApiTags('Orders')
 @ApiSecurity('ApiKey')
 @ApiBearerAuth('JWT')
 @Controller('orders')
 @SkipThrottle({ strict: true })
-@UseGuards(DualAuthGuard) // <-- Pasang Satpam di sini!
+@UseGuards(DualAuthGuard, RolesGuard) // <-- Pasang Satpam di sini!
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) {}
 
@@ -81,6 +82,17 @@ export class OrdersController {
   @ApiResponse({ status: 404, description: 'Order not found.' })
   trackOrder(@Param('orderNumber') orderNumber: string) {
     return this.ordersService.trackOrder(orderNumber);
+  }
+
+  @Get('track-token/:trackingToken')
+  @Public()
+  @ApiOperation({
+    summary: 'Public order tracking by tracking token (no auth required)',
+  })
+  @ApiResponse({ status: 200, description: 'Order tracking info retrieved.' })
+  @ApiResponse({ status: 404, description: 'Tracking token not found.' })
+  trackOrderByToken(@Param('trackingToken') trackingToken: string) {
+    return this.ordersService.trackOrderByToken(trackingToken);
   }
 
   @Get(':id/receipt')

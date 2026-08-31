@@ -12,7 +12,7 @@ import {
 import { AppSettingsService } from './app-settings.service';
 import { UpsertSettingDto } from './dto/upsert-setting.dto';
 import { BulkUpsertSettingsDto } from './dto/bulk-upsert-settings.dto';
-import { ApiKeyGuard } from '../auth/api-key/api-key.guard';
+// import { ApiKeyGuard } from '../auth/api-key/api-key.guard';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { APP_ROLES } from 'src/common/constants/enums.constant';
@@ -33,6 +33,21 @@ export class AppSettingsController {
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
   findAll(@Req() req: any) {
     return this.appSettingsService.findAll(req.appInfo.id);
+  }
+
+  @Get('public/branding')
+  async getPublicBranding(@Req() req: any) {
+    const all = await this.appSettingsService.findAll(req.appInfo.id);
+    const map = all.data as Record<string, any>;
+    return {
+      data: {
+        businessName: map.business_name ?? null,
+        businessType: map.business_type ?? null,
+        primaryColor: map.primary_color ?? null,
+        websiteUrl: map.website_url ?? null,
+        phone: map.business_phone ?? null,
+      },
+    };
   }
 
   @Get(':key')
