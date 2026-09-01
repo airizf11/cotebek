@@ -7,6 +7,7 @@ import { AuditModule } from 'src/common/audit.module';
 import { PromosModule } from 'src/promos/promos.module';
 import { TransactionsModule } from 'src/transactions/transactions.module';
 import { TrackingWordsModule } from 'src/common/tracking-words.module';
+import { AppSettingsModule } from 'src/app-settings/app-settings.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { TrackingWordsModule } from 'src/common/tracking-words.module';
     PromosModule,
     TransactionsModule,
     TrackingWordsModule,
+    AppSettingsModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

@@ -24,15 +24,36 @@ import { generateDocNumber } from 'src/common/utils/doc-number.util';
 import { TransactionsService } from 'src/transactions/transactions.service';
 import { TrackingWordsService } from 'src/common/services/tracking-words.service';
 import { generateTrackingToken } from 'src/common/utils/tracking-token.util';
+import { AppSettingsService } from 'src/app-settings/app-settings.service';
 
 // Status transition rules
-const ALLOWED_TRANSITIONS: Record<string, string[]> = {
+// V1
+/* const ALLOWED_TRANSITIONS: Record<string, string[]> = {
   RECEIVED: ['IN_PROCESS', 'CANCELLED'],
   IN_PROCESS: ['READY', 'CANCELLED'],
   READY: ['DONE', 'CANCELLED'], // ← opsional, tergantung bisnis rule
   DONE: [], // terminal — tidak bisa diubah lagi
   CANCELLED: [], // terminal — tidak bisa diubah lagi
-};
+}; */
+
+// V2
+const ORDER_FLOW_PHASES = ['IN_PROCESS', 'READY'];
+
+function buildAllowedTransitions(
+  enabledPhases: string[],
+): Record<string, string[]> {
+  const flow = [
+    'RECEIVED',
+    ...ORDER_FLOW_PHASES.filter((p) => enabledPhases.includes(p)),
+    'DONE',
+  ];
+  const transitions: Record<string, string[]> = { DONE: [], CANCELLED: [] };
+  flow.forEach((status, i) => {
+    if (status === 'DONE') return;
+    transitions[status] = [flow[i + 1], 'CANCELLED'];
+  });
+  return transitions;
+}
 
 @Injectable()
 export class OrdersService {
@@ -43,6 +64,7 @@ export class OrdersService {
     private promosService: PromosService,
     private transactionsService: TransactionsService,
     private trackingWordsService: TrackingWordsService,
+    private appSettingsService: AppSettingsService,
   ) {}
 
   async create(
@@ -509,7 +531,14 @@ export class OrdersService {
     if (!order[0]) throw new NotFoundException('Order not found.');
 
     const currentStatus = order[0].status;
-    const allowed = ALLOWED_TRANSITIONS[currentStatus] ?? [];
+    // V1 const allowed = ALLOWED_TRANSITIONS[currentStatus] ?? [];
+    // V2
+    const enabledPhases = await this.appSettingsService.getValue<string[]>(
+      appId,
+      'order_flow',
+      ORDER_FLOW_PHASES,
+    );
+    const allowed = buildAllowedTransitions(enabledPhases)[currentStatus] ?? [];
 
     if (!allowed.includes(dto.status)) {
       throw new BadRequestException(
@@ -712,6 +741,7 @@ export class OrdersService {
         paymentStatus: schema.orders.paymentStatus,
         dueDate: schema.orders.dueDate,
         createdAt: schema.orders.createdAt,
+        metadata: schema.orders.metadata,
         customerName: schema.customers.name,
         customerPhone: schema.customers.phone,
         teamMemberName: schema.teamMembers.name,
@@ -785,6 +815,7 @@ export class OrdersService {
           paymentStatus: o.paymentStatus,
           dueDate: o.dueDate,
           createdAt: o.createdAt,
+          note: (o.metadata as { note?: string } | null)?.note ?? null,
           handledByName: o.teamMemberName ?? o.handledByUserName ?? null,
         },
         customer: {

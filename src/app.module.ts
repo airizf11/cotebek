@@ -24,6 +24,7 @@ import { RawMaterialsModule } from './raw-materials/raw-materials.module';
 import { AttachmentsModule } from './attachments/attachments.module';
 import { TrackingWordsModule } from './common/tracking-words.module';
 import { AppSubmissionsModule } from './app-submissions/app-submissions.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -64,6 +65,7 @@ import { AppSubmissionsModule } from './app-submissions/app-submissions.module';
     AttachmentsModule,
     TrackingWordsModule,
     AppSubmissionsModule,
+    HealthModule,
   ],
   controllers: [AppController],
   providers: [
