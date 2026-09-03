@@ -22,10 +22,12 @@ export class HealthController {
     }
 
     return {
-      status: dbOk ? 'ok' : 'degraded',
-      api: 'ok',
-      db: dbOk ? 'ok' : 'down',
-      timestamp: new Date().toISOString(),
+      message: dbOk ? 'System healthy.' : 'System degraded.',
+      data: {
+        api: 'ok',
+        db: dbOk ? 'ok' : 'down',
+        timestamp: new Date().toISOString(),
+      },
     };
   }
 }

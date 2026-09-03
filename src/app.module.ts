@@ -44,7 +44,7 @@ import { HealthModule } from './health/health.module';
       {
         name: 'strict',
         ttl: 30_000,
-        limit: 15, // 15 requests per window (for sensitive endpoints)
+        limit: 30, // 15 requests per window (for sensitive endpoints)
       },
     ]),
     ScheduleModule.forRoot(),
