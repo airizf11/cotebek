@@ -1,0 +1,120 @@
+# sesi #11-02
+
+# part CoTEAdmin
+- '// coteadmin/src/app/manifest.ts
+import { getBranding } from "@/lib/branding";
+import { resolveIconPath } from "@/lib/icons";
+import type { MetadataRoute } from "next";
+
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const b = await getBranding();
+  return {
+    name: `${b.businessName} System`,
+    short_name: b.businessName,
+    description: `Manajemen usaha untuk ${b.businessName}`,
+    start_url: "/dashboard",
+    display: "standalone",
+    background_color: "#eeeeee",
+    theme_color: b.primaryColor,
+    icons: [
+      {
+        src: resolveIconPath(b.businessName, 192),
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        src: resolveIconPath(b.businessName, 512),
+        sizes: "512x512",
+        type: "image/png",
+      },
+    ],
+  };
+}';
+
+- '// coteadmin/src/app/layout.tsx
+import { Providers } from './providers';
+import './globals.css';
+import { Metadata } from 'next';
+import { Inter } from "next/font/google";
+import { cn } from "@/lib/utils";
+import { Toaster } from 'sonner';
+import { getBranding } from '@/lib/branding';
+import { resolveIconPath } from '@/lib/icons';
+
+const inter = Inter({subsets:['latin'],variable:'--font-sans'});
+
+export async function generateMetadata(): Promise<Metadata> {
+  const b = await getBranding();
+  return {
+    title: `${b.businessName} System`,
+    icons: {
+      icon: resolveIconPath(b.businessName, 192),
+      apple: resolveIconPath(b.businessName, 512),
+    },
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: 'default',
+      title: b.businessName,
+    },
+  };
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const b = await getBranding();
+  return (
+    <html lang="id" className={cn("font-sans", inter.variable)}
+    suppressHydrationWarning
+    >
+
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  var stored = localStorage.getItem('theme');
+                  var isDark = stored ? stored === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+                  if (isDark) document.documentElement.classList.add('dark');
+                  if (localStorage.getItem('privacyMode') === '1') {
+                  document.documentElement.classList.add('privacy-mode');
+                }
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
+      </head>
+
+      <body style={{ '--primary': b.primaryColor } as React.CSSProperties}>
+        <Providers>{children}</Providers>
+        <Toaster richColors position="top-center" />
+      </body>
+    </html>
+  );
+}';
+
+- '// coteadmin/src/lib/icons.ts
+import fs from "node:fs";
+import path from "node:path";
+
+export function slugifyBusinessName(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function resolveIconPath(businessName: string, size: 192 | 512): string {
+  const slug = slugifyBusinessName(businessName);
+  const filename = `${slug}-${size}.png`;
+  const fullPath = path.join(process.cwd(), "public", "icons", filename);
+
+  try {
+    if (fs.existsSync(fullPath)) {
+      return `/icons/${filename}`;
+    }
+  } catch {
+  }
+  return `/icon-${size}.png`;
+}';

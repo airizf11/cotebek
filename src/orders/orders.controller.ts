@@ -25,9 +25,10 @@ import {
 } from '@nestjs/swagger';
 import { APP_ROLES } from 'src/common/constants/enums.constant';
 import { Public } from 'src/common/decorators/public.decorator';
-import { SkipThrottle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { MarkPaidDto } from './dto/mark-paid.dto';
 import { RolesGuard } from 'src/common/guards/roles.guard';
+import { SubscribePushDto } from 'src/notifications/dto/subscribe-push.dto';
 
 @ApiTags('Orders')
 @ApiSecurity('ApiKey')
@@ -93,6 +94,21 @@ export class OrdersController {
   @ApiResponse({ status: 404, description: 'Tracking token not found.' })
   trackOrderByToken(@Param('trackingToken') trackingToken: string) {
     return this.ordersService.trackOrderByToken(trackingToken);
+  }
+
+  @Post('track-token/:trackingToken/subscribe')
+  @Public()
+  @Throttle({ strict: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({
+    summary: 'Subscribe to browser push notif for an order (no auth)',
+  })
+  @ApiResponse({ status: 201, description: 'Subscribed.' })
+  @ApiResponse({ status: 404, description: 'Tracking token not found.' })
+  subscribePush(
+    @Param('trackingToken') trackingToken: string,
+    @Body() dto: SubscribePushDto,
+  ) {
+    return this.ordersService.subscribeToPush(trackingToken, dto);
   }
 
   @Get(':id/receipt')

@@ -19,6 +19,7 @@ import { APP_ROLES } from 'src/common/constants/enums.constant';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { DualAuthGuard } from 'src/auth/dual-auth/dual-auth.guard';
 import { SkipThrottle } from '@nestjs/throttler';
+import { ReportThemeService } from './report-theme.service';
 
 @ApiTags('App Settings')
 @ApiSecurity('ApiKey')
@@ -27,7 +28,10 @@ import { SkipThrottle } from '@nestjs/throttler';
 @SkipThrottle({ strict: true })
 @UseGuards(DualAuthGuard, RolesGuard)
 export class AppSettingsController {
-  constructor(private readonly appSettingsService: AppSettingsService) {}
+  constructor(
+    private readonly appSettingsService: AppSettingsService,
+    private readonly reportThemeService: ReportThemeService,
+  ) {}
 
   @Get()
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
@@ -48,6 +52,12 @@ export class AppSettingsController {
         phone: map.business_phone ?? null,
       },
     };
+  }
+
+  @Get('public/branding-theme')
+  async getPublicBrandingTheme(@Req() req: any) {
+    const data = await this.reportThemeService.resolve(req.appInfo.id);
+    return { message: 'Branding theme retrieved.', data };
   }
 
   @Get(':key')

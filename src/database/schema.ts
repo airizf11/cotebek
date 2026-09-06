@@ -75,6 +75,9 @@ export const auditActionEnum = pgEnum('audit_action', [
   // Attachments
   'UPLOAD_ATTACHMENT',
   'DELETE_ATTACHMENT',
+  // API Keys
+  'CREATE_API_KEY',
+  'REVOKE_API_KEY',
 ]);
 export const genderEnum = pgEnum('gender', ['MALE', 'FEMALE', 'OTHER']);
 export const orderStatusEnum = pgEnum('order_status', [
@@ -200,7 +203,8 @@ export const trackingWords = pgTable('tracking_words', {
 export const apps = pgTable('apps', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: varchar('name', { length: 255 }).notNull(),
-  apiKey: varchar('api_key', { length: 255 }).notNull().unique(),
+  apiKey: varchar('api_key', { length: 255 }).unique(), // deprecated — legacy, jangan generate baru lagi, hapus setelah full migrasi ke api_keys
+  joinCode: varchar('join_code', { length: 20 }).unique(),
   isActive: boolean('is_active').default(true),
   subscriptionPlan: subscriptionPlanEnum('plan').default('FREE').notNull(),
   createdAt: timestamp('created_at', {
@@ -212,14 +216,15 @@ export const apps = pgTable('apps', {
     .$onUpdate(() => new Date()),
 });
 
-// Planned
 export const apiKeys = pgTable('api_keys', {
   id: uuid('id').primaryKey().defaultRandom(),
   appId: uuid('app_id')
     .references(() => apps.id, { onDelete: 'cascade' })
     .notNull(),
   label: varchar('label', { length: 100 }).notNull(), // e.g. "QuPrint Dashboard", "QuPrint Print Worker"
-  key: varchar('key', { length: 255 }).notNull().unique(),
+  key: varchar('key', { length: 255 }).unique(),
+  keyHash: varchar('key_hash', { length: 64 }).notNull().unique(), // sha256 hex
+  keyPrefix: varchar('key_prefix', { length: 16 }).notNull(), // buat tampilan di UI, misal "cte_live_a1b2"
   isActive: boolean('is_active').default(true).notNull(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true, mode: 'date' }),
   revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'date' }),
@@ -228,7 +233,6 @@ export const apiKeys = pgTable('api_keys', {
     mode: 'date',
   }).defaultNow(),
 });
-// End Plan
 
 export const appSubmissions = pgTable('app_submissions', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -510,8 +514,11 @@ export const auditLogs = pgTable('audit_logs', {
   id: uuid('id').primaryKey().defaultRandom(),
   appId: uuid('app_id').references(() => apps.id, { onDelete: 'cascade' }),
   userId: uuid('user_id').references(() => users.id), // nullable — ApiKey-only request tidak ada userId
+  apiKeyId: uuid('api_key_id').references(() => apiKeys.id, {
+    onDelete: 'set null',
+  }),
   actorType: varchar('actor_type', { length: 10 })
-    .$type<'HUMAN' | 'SYSTEM'>()
+    .$type<'HUMAN' | 'SYSTEM' | 'SERVICE'>()
     .notNull()
     .default('SYSTEM'),
   action: auditActionEnum('action').notNull(),
@@ -520,6 +527,20 @@ export const auditLogs = pgTable('audit_logs', {
   before: jsonb('before'), // state sebelum (update/delete)
   after: jsonb('after'), // state sesudah
   ipAddress: varchar('ip_address', { length: 45 }), // IPv4 max 15, IPv6 max 45
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id')
+    .references(() => orders.id, { onDelete: 'cascade' })
+    .notNull(),
+  endpoint: text('endpoint').notNull().unique(),
+  p256dh: text('p256dh').notNull(),
+  authKey: text('auth_key').notNull(),
   createdAt: timestamp('created_at', {
     withTimezone: true,
     mode: 'date',

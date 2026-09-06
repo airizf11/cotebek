@@ -17,9 +17,26 @@ export const envValidationSchema = Joi.object({
   // Google OAuth
   GOOGLE_CLIENT_ID: Joi.string().required(),
 
-  // CORS (optional — defaults to *)
-  ALLOWED_ORIGINS: Joi.string().optional(),
+  // CORS — wajib di production, optional (default '*') di dev/test
+  ALLOWED_ORIGINS: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.required(),
+    otherwise: Joi.optional(),
+  }),
 
   SWAGGER_USER: Joi.string().optional(),
   SWAGGER_PASS: Joi.string().optional(),
+
+  // Superadmin allowlist — comma-separated emails, wajib di production
+  SUPERADMIN_EMAILS: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.required(),
+    otherwise: Joi.optional(),
+  }),
+
+  VAPID_PUBLIC_KEY: Joi.string().required(),
+  VAPID_PRIVATE_KEY: Joi.string().required(),
+  VAPID_SUBJECT: Joi.string()
+    .uri({ scheme: ['mailto', 'https'] })
+    .required(),
 });

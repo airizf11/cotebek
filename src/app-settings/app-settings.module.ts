@@ -4,11 +4,12 @@ import { AppSettingsController } from './app-settings.controller';
 import { AppSettingsService } from './app-settings.service';
 import { AuthModule } from '../auth/auth.module';
 import { AuditModule } from 'src/common/audit.module';
+import { ReportThemeService } from './report-theme.service';
 
 @Module({
   imports: [AuthModule, AuditModule],
   controllers: [AppSettingsController],
-  providers: [AppSettingsService],
-  exports: [AppSettingsService], // ✅ export — getValue() dipakai service lain
+  providers: [AppSettingsService, ReportThemeService],
+  exports: [AppSettingsService, ReportThemeService], // ✅ export — getValue() dipakai service lain
 })
 export class AppSettingsModule {}

@@ -50,6 +50,9 @@ export const AUDIT_ACTIONS = {
   // Raw Materials
   CREATE_RAW_MATERIAL: 'CREATE_RAW_MATERIAL',
   UPDATE_RAW_MATERIAL: 'UPDATE_RAW_MATERIAL',
+  // API Keys
+  CREATE_API_KEY: 'CREATE_API_KEY',
+  REVOKE_API_KEY: 'REVOKE_API_KEY',
 } as const;
 
 export enum OrderStatus {

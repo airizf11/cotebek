@@ -35,9 +35,17 @@ export class RolesGuard implements CanActivate {
     const user = request.user;
     const appInfo = request.appInfo;
 
+    // V1
     // Ada @Roles() tapi tidak ada appInfo → endpoint ini tidak butuh
     // role-based check via userApps (contoh: /apps/* yang verify lewat service)
-    if (!appInfo?.id) return true;
+    // if (!appInfo?.id) return true;
+
+    // V2
+    if (!appInfo?.id) {
+      throw new ForbiddenException(
+        'This action requires an active app context.',
+      );
+    }
 
     // Ada @Roles() dan ada appInfo → user wajib login
     if (!user?.id) {

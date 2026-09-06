@@ -1,4 +1,4 @@
-// common/guards/superadmin.guard.ts
+// cotebek/src/common/guards/superadmin.guard.ts
 import {
   CanActivate,
   ExecutionContext,

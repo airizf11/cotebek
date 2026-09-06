@@ -25,6 +25,7 @@ import { AttachmentsModule } from './attachments/attachments.module';
 import { TrackingWordsModule } from './common/tracking-words.module';
 import { AppSubmissionsModule } from './app-submissions/app-submissions.module';
 import { HealthModule } from './health/health.module';
+import { ApiKeysModule } from './api-keys/api-keys.module';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { HealthModule } from './health/health.module';
     TrackingWordsModule,
     AppSubmissionsModule,
     HealthModule,
+    ApiKeysModule,
   ],
   controllers: [AppController],
   providers: [

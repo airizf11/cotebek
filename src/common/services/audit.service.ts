@@ -11,6 +11,7 @@ import { eq, desc, count } from 'drizzle-orm';
 export interface AuditPayload {
   appId?: string | null;
   userId?: string | null;
+  apiKeyId?: string | null;
   action: AuditAction;
   entity: string;
   entityId?: string | null;
@@ -27,7 +28,13 @@ export class AuditService {
     await this.db.insert(schema.auditLogs).values({
       appId: payload.appId,
       userId: payload.userId ?? null,
-      actorType: payload.userId ? 'HUMAN' : 'SYSTEM',
+      // actorType: payload.userId ? 'HUMAN' : 'SYSTEM',
+      actorType: payload.userId
+        ? 'HUMAN'
+        : payload.apiKeyId
+          ? 'SERVICE'
+          : 'SYSTEM',
+      // pertimbangkan tambah kolom apiKeyId di tabel auditLogs juga, biar bisa di-join ke label key-nya
       action: payload.action,
       entity: payload.entity,
       entityId: payload.entityId ?? null,

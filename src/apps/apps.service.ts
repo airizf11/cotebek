@@ -21,6 +21,10 @@ import {
 import { AuditService } from 'src/common/services/audit.service';
 import { paginate } from 'src/common/utils/paginate.util';
 import { PaginationDto } from 'src/common/dto/pagination.dto';
+import {
+  generateApiKey,
+  generateJoinCode,
+} from 'src/common/utils/api-key.util';
 
 @Injectable()
 export class AppsService {
@@ -35,7 +39,8 @@ export class AppsService {
     dto: CreateAppDto,
     ipAddress?: string | null,
   ) {
-    const generatedApiKey = 'app_' + crypto.randomBytes(16).toString('hex');
+    const { rawKey, keyHash, keyPrefix } = generateApiKey();
+    const joinCode = generateJoinCode();
 
     // Gunakan transaksi agar kalau gagal 1, gagal semua
     const result = await this.db.transaction(async (tx) => {
@@ -44,11 +49,18 @@ export class AppsService {
         .insert(schema.apps)
         .values({
           name: dto.name,
-          apiKey: generatedApiKey,
+          joinCode,
         })
         .returning();
 
       const appId = newApp[0].id;
+
+      await tx.insert(schema.apiKeys).values({
+        appId,
+        label: 'default',
+        keyHash,
+        keyPrefix,
+      });
 
       // b. Jadikan user yang bikin sebagai OWNER dengan status ACTIVE
       await tx.insert(schema.userApps).values({
@@ -65,38 +77,39 @@ export class AppsService {
         { appId, key: 'business_name', value: dto.name },
       ]);
 
-      return newApp[0];
+      return { app: newApp[0], rawKey };
     });
 
     await this.auditService.log({
-      appId: result.id,
+      appId: result.app.id,
       userId,
       action: AUDIT_ACTIONS.CREATE_APP,
       entity: 'apps',
-      entityId: result.id,
+      entityId: result.app.id,
       after: { name: dto.name },
       ipAddress: ipAddress ?? null,
     });
     return {
-      message: 'App successfully created. You are the Owner!',
-      data: result,
+      message:
+        'App successfully created. You are the Owner! Save the API key now — it will not be shown again.',
+      data: { ...result.app, apiKey: result.rawKey },
     };
   }
 
   // 2. KARYAWAN MINTA GABUNG (Pakai API Key toko)
   async requestJoinApp(
     userId: string,
-    apiKey: string,
+    joinCode: string,
     ipAddress?: string | null,
   ) {
     // Cari tokonya berdasarkan apiKey
     const targetApp = await this.db
       .select()
       .from(schema.apps)
-      .where(eq(schema.apps.apiKey, apiKey))
+      .where(eq(schema.apps.joinCode, joinCode))
       .limit(1);
 
-    if (!targetApp[0]) throw new NotFoundException('Invalid app API Key.');
+    if (!targetApp[0]) throw new NotFoundException('Invalid join code.');
     const appId = targetApp[0].id;
 
     // Cek apakah udah pernah join

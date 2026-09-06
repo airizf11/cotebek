@@ -14,7 +14,7 @@ import { ApproveSubmissionDto } from './dto/approve-submission.dto';
 import { RejectSubmissionDto } from './dto/reject-submission.dto';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { SuperadminGuard } from 'src/common/guards/super-admin.guard';
+import { SuperadminGuard } from 'src/common/guards/superadmin.guard';
 import { SetAdminUrlDto } from './dto/set-admin-url.dto';
 
 @ApiTags('App Submissions')

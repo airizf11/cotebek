@@ -1,0 +1,4260 @@
+# Core Transaction Engine Backend NestJS - Sesi 12 (as internal versioning by thread & batch)
+
+# tree
+'\bek\cotebek> tree src /f
+Folder PATH listing for volume OS
+Volume serial number is EA64-DF65
+C:\...\BEK\COTEBEK\SRC
+│   app.controller.ts
+│   app.module.ts
+│   app.service.ts
+│   main.ts
+│   
+├───app-settings
+│   │   app-settings.controller.ts
+│   │   app-settings.module.ts
+│   │   app-settings.service.ts
+│   │   report-theme.service.ts
+│   │   
+│   ├───dto
+│   │       bulk-upsert-settings.dto.ts
+│   │       create-app-setting.dto.ts
+│   │       update-app-setting.dto.ts
+│   │       upsert-setting.dto.ts
+│           
+├───app-submissions
+│   │   app-submissions.controller.ts
+│   │   app-submissions.module.ts
+│   │   app-submissions.service.ts
+│   │   
+│   └───dto
+│           approve-submission.dto.ts
+│           create-submission.dto.ts
+│           reject-submission.dto.ts
+│           set-admin-url.dto.ts
+│           
+├───apps
+│   │   apps.controller.ts
+│   │   apps.module.ts
+│   │   apps.service.ts
+│   │   
+│   ├───dto
+│   │       create-app.dto.ts
+│   │       invite-member.dto.ts
+│   │       join-app.dto.ts
+│   │       update-app.dto.ts
+│           
+├───attachments
+│   │   attachments.controller.ts
+│   │   attachments.module.ts
+│   │   attachments.service.ts
+│   │   
+│   ├───dto
+│   │       create-attachment.dto.ts
+│   │       update-attachment.dto.ts
+│           
+├───auth
+│   │   auth.controller.ts
+│   │   auth.module.ts
+│   │   auth.service.ts
+│   │   jwt-auth.guard.ts
+│   │   jwt.strategy.ts
+│   │   token-cleanup.service.ts
+│   │   
+│   ├───api-key
+│   │       api-key.guard.ts
+│   │       
+│   ├───dto
+│   │       google-login.dto.ts
+│   │       login.dto.ts
+│   │       logout.dto.ts
+│   │       refresh-token.dto.ts
+│   │       
+│   └───dual-auth
+│           dual-auth.guard.ts
+│           
+├───common
+│   │   audit-logs.module.ts
+│   │   audit.module.ts
+│   │   tracking-words.module.ts
+│   │   
+│   ├───config
+│   │       env.validation.ts
+│   │       
+│   ├───constants
+│   │       enums.constant.ts
+│   │       settings.constant.ts
+│   │       
+│   ├───controllers
+│   │       audit-logs.controller.ts
+│   │       
+│   ├───decorators
+│   │       public.decorator.ts
+│   │       roles.decorator.ts
+│   │       
+│   ├───dto
+│   │       pagination.dto.ts
+│   │       
+│   ├───filters
+│   │       http-exception.filter.ts
+│   │       
+│   ├───guards
+│   │       roles.guard.ts
+│   │       superadmin.guard.ts
+│   │       
+│   ├───interceptors
+│   │       response.interceptor.ts
+│   │       
+│   ├───services
+│   │       audit.service.ts
+│   │       logger.service.ts
+│   │       tracking-words.service.ts
+│   │       
+│   └───utils
+│           doc-number.util.ts
+│           paginate.util.ts
+│           report-theme.util.ts
+│           tracking-token.util.ts
+│           
+├───customers
+│   │   customers.controller.ts
+│   │   customers.module.ts
+│   │   customers.service.ts
+│   │   
+│   ├───dto
+│   │       create-customer.dto.ts
+│   │       query-customer.dto.ts
+│   │       update-customer.dto.ts
+│           
+├───database
+│       database.module.ts
+│       schema.ts
+│       
+├───health
+│       health.controller.ts
+│       health.module.ts
+│       
+├───items
+│   │   items.controller.ts
+│   │   items.module.ts
+│   │   items.service.ts
+│   │   
+│   ├───dto
+│   │       create-item.dto.ts
+│   │       query-item.dto.ts
+│   │       update-item.dto.ts
+│           
+├───orders
+│   │   orders.controller.ts
+│   │   orders.module.ts
+│   │   orders.service.ts
+│   │   
+│   ├───dto
+│   │       create-order.dto.ts
+│   │       mark-paid.dto.ts
+│   │       query-order.dto.ts
+│   │       update-order-status.dto.ts
+│   │       update-order.dto.ts
+│           
+├───promos
+│   │   promos.controller.ts
+│   │   promos.module.ts
+│   │   promos.service.ts
+│   │   
+│   ├───dto
+│   │       apply-promo.dto.ts
+│   │       create-promo.dto.ts
+│   │       update-promo.dto.ts
+│           
+├───raw-materials
+│   │   raw-materials.controller.ts
+│   │   raw-materials.module.ts
+│   │   raw-materials.service.ts
+│   │   
+│   ├───dto
+│   │       create-raw-material.dto.ts
+│   │       update-raw-material.dto.ts
+│           
+├───reports
+│   │   net-profit.service.ts
+│   │   orders-reports.service.ts
+│   │   reports-excel.service.ts
+│   │   reports-pdf.service.ts
+│   │   reports.controller.ts
+│   │   reports.module.ts
+│   │   staff-activity-reports.service.ts
+│   │   transactions-reports.service.ts
+│   │   
+│   ├───dto
+│   │       create-report.dto.ts
+│   │       export-report-query.dto.ts
+│   │       report-query.dto.ts
+│   │       update-report.dto.ts
+│           
+├───team-members
+│   │   team-members.controller.ts
+│   │   team-members.module.ts
+│   │   team-members.service.ts
+│   │   
+│   ├───dto
+│   │       create-team-member.dto.ts
+│   │       update-team-member.dto.ts
+│           
+├───transactions
+│   │   transactions.controller.ts
+│   │   transactions.module.ts
+│   │   transactions.service.ts
+│   │   
+│   ├───dto
+│   │       create-transaction.dto.ts
+│   │       get-transactions.dto.ts
+│   │       update-transaction.dto.ts
+│           
+└───users
+    │   users.controller.ts
+    │   users.module.ts
+    │   users.service.ts
+    │   
+    ├───dto
+    │       create-user.dto.ts
+    │       update-user.dto.ts';
+
+- '# cotebek/Dockerfile
+FROM node:22-alpine AS builder
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci
+
+COPY . .
+RUN npm run build
+RUN npm prune --production
+
+FROM node:22-alpine AS production
+WORKDIR /app
+
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./package.json
+
+RUN addgroup -S appgroup \
+    && adduser -S appuser -G appgroup \
+    && mkdir -p /app/uploads \
+    && chown -R appuser:appgroup /app/uploads \
+    && apk add --no-cache su-exec
+
+RUN apk add --no-cache tzdata
+
+ENV ATTACHMENTS_DIR=/app/uploads
+
+COPY docker-entrypoint.sh /usr/local/bin/
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+EXPOSE 3000
+
+ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["node", "dist/src/main.js"]';
+
+- docker-entrypoint.sh
+- '#!/bin/sh
+set -e
+
+chown -R appuser:appgroup "$ATTACHMENTS_DIR"
+
+exec su-exec appuser:appgroup "$@"';
+
+# main
+- '!edit // cotebek/src/main.ts
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module';
+import { Logger, ValidationPipe, VersioningType } from '@nestjs/common';
+import { ResponseInterceptor } from './common/interceptors/response.interceptor';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
+import basicAuth from 'express-basic-auth';
+
+async function bootstrap() {
+  const app = await NestFactory.create(AppModule, {
+    logger:
+      process.env.NODE_ENV === 'production'
+        ? ['error', 'warn', 'log']
+        : ['error', 'warn', 'log', 'debug', 'verbose'],
+  });
+
+  app.getHttpAdapter().getInstance().set('trust proxy', true);
+
+  const httpLogger = new Logger('HTTP');
+
+  app.use((req: any, res: any, next: () => void) => {
+    const start = Date.now();
+    res.on('finish', () => {
+      const duration = Date.now() - start;
+      const appId = req.appInfo?.id ?? '-';
+      const userId = req.user?.id ?? '-';
+      httpLogger.log(
+        `${req.method} ${req.originalUrl} ${res.statusCode} ${duration}ms | app=${appId} user=${userId}`,
+      );
+    });
+    next();
+  });
+
+  app.use(helmet());
+
+  app.enableCors({
+    origin: process.env.ALLOWED_ORIGINS?.split(',') ?? '*',
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key'],
+    credentials: true,
+  });
+
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+
+  app.useGlobalFilters(new HttpExceptionFilter());
+
+  app.useGlobalInterceptors(new ResponseInterceptor());
+
+  app.enableVersioning({
+    type: VersioningType.URI,
+    defaultVersion: '1',
+  });
+
+  app.setGlobalPrefix('cteapi');
+
+  app.enableShutdownHooks();
+
+  const swaggerUser = process.env.SWAGGER_USER;
+  const swaggerPass = process.env.SWAGGER_PASS;
+
+  if (swaggerUser && swaggerPass) {
+    app.use(
+      '/cteapi/docs',
+      basicAuth({
+        users: { [swaggerUser]: swaggerPass },
+        challenge: true,
+      }),
+    );
+  }
+
+  const config = new DocumentBuilder()
+    .setTitle('CoTEBek API')
+    .setDescription(
+      'Universal business backend — Laundry, FnB, Arisan, and more.',
+    )
+    .setVersion('1.0')
+    .addBearerAuth(
+      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      'JWT',
+    )
+    .addApiKey(
+      { type: 'apiKey', in: 'header', name: 'x-api-key' },
+      'ApiKey',
+    )
+    .build();
+
+  const document = SwaggerModule.createDocument(app, config);
+
+  SwaggerModule.setup('cteapi/docs', app, document, {
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
+  });
+
+  await app.listen(process.env.PORT ?? 3000);
+}
+bootstrap();';
+
+- '// cotebek/src/app.module.ts
+import { Module } from '@nestjs/common';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { DatabaseModule } from './database/database.module';
+import { AppsModule } from './apps/apps.module';
+import { AuthModule } from './auth/auth.module';
+import { TransactionsModule } from './transactions/transactions.module';
+import { OrdersModule } from './orders/orders.module';
+import { ReportsModule } from './reports/reports.module';
+import { ItemsModule } from './items/items.module';
+import { UsersModule } from './users/users.module';
+import { CustomersModule } from './customers/customers.module';
+import { AppSettingsModule } from './app-settings/app-settings.module';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { envValidationSchema } from './common/config/env.validation';
+import { ConfigModule } from '@nestjs/config';
+import { PromosModule } from './promos/promos.module';
+import { ScheduleModule } from '@nestjs/schedule';
+import { AuditLogsModule } from './common/audit-logs.module';
+import { TeamMembersModule } from './team-members/team-members.module';
+import { RawMaterialsModule } from './raw-materials/raw-materials.module';
+import { AttachmentsModule } from './attachments/attachments.module';
+import { TrackingWordsModule } from './common/tracking-words.module';
+import { AppSubmissionsModule } from './app-submissions/app-submissions.module';
+import { HealthModule } from './health/health.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validationSchema: envValidationSchema,
+      validationOptions: {
+        abortEarly: false,
+      },
+    }),
+    ThrottlerModule.forRoot([
+      {
+        name: 'default',
+        ttl: 30_000,
+        limit: 3100,
+      },
+      {
+        name: 'strict',
+        ttl: 30_000,
+        limit: 30,
+      },
+    ]),
+    ScheduleModule.forRoot(),
+    DatabaseModule,
+    AppsModule,
+    AuthModule,
+    TransactionsModule,
+    OrdersModule,
+    ReportsModule,
+    ItemsModule,
+    UsersModule,
+    CustomersModule,
+    AppSettingsModule,
+    PromosModule,
+    AuditLogsModule,
+    TeamMembersModule,
+    RawMaterialsModule,
+    AttachmentsModule,
+    TrackingWordsModule,
+    AppSubmissionsModule,
+    HealthModule,
+  ],
+  controllers: [AppController],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+    /* {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    }, */
+  ],
+})
+export class AppModule {}';
+
+# database
+- '// cotebek/src/database/database.module.ts
+import { Global, Module } from '@nestjs/common';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import * as schema from './schema';
+
+export const DRIZZLE = Symbol('drizzle-connection');
+
+@Global()
+@Module({
+  providers: [
+    {
+      provide: DRIZZLE,
+      useFactory: async () => {
+        const pool = new Pool({
+          connectionString: process.env.DATABASE_URL,
+        });
+        return drizzle(pool, { schema });
+      },
+    },
+  ],
+  exports: [DRIZZLE],
+})
+export class DatabaseModule {}';
+
+- '!edit // cotebek/src/database/schema.ts
+import { pgTable, uuid, varchar, timestamp, jsonb, decimal, boolean, pgEnum, integer, primaryKey, text, uniqueIndex, index } from 'drizzle-orm/pg-core';
+
+export const transactionTypeEnum = pgEnum('transaction_type', ['IN', 'OUT']);
+export const txCategoryEnum = pgEnum('transaction_category', [ 'SALES', 'EXPENSE', 'FUND_IN', 'FUND_OUT', 'OTHER', 'ADJUSTMENT', 'CAPEX' ]);
+export const itemTypeEnum = pgEnum('item_type', ['SERVICE', 'GOOD']);
+export const appRoleEnum = pgEnum('user_role', [ 'DEV', 'OWNER', 'ADMIN', 'STAFF', 'USER' ]);
+export const joinStatusEnum = pgEnum('join_status', [ 'PENDING', 'ACTIVE', 'REJECTED' ]);
+export const auditActionEnum = pgEnum('audit_action', [
+  // Orders
+  'CREATE_ORDER',
+  'UPDATE_ORDER_STATUS',
+  'MARK_ORDER_PAID',
+  // Items
+  'CREATE_ITEM',
+  'UPDATE_ITEM',
+  'DELETE_ITEM',
+  // Apps & Members
+  'CREATE_APP',
+  'REQUEST_JOIN',
+  'APPROVE_MEMBER',
+  'REMOVE_MEMBER',
+  'INVITE_MEMBER',
+  'CREATE_TEAM_MEMBER',
+  // Transactions
+  'CREATE_TRANSACTION',
+  'MARK_TRANSACTION_PAID',
+  // Customers
+  'CREATE_CUSTOMER',
+  'UPDATE_CUSTOMER',
+  'DELETE_CUSTOMER',
+  // Promos
+  'CREATE_PROMO',
+  'UPDATE_PROMO',
+  'DELETE_PROMO',
+  // App Settings
+  'UPDATE_APP_SETTINGS',
+  // Auth
+  'USER_LOGIN',
+  // Raw Materials
+  'CREATE_RAW_MATERIAL',
+  'UPDATE_RAW_MATERIAL',
+  // Attachments
+  'UPLOAD_ATTACHMENT',
+  'DELETE_ATTACHMENT',
+]);
+export const genderEnum = pgEnum('gender', ['MALE', 'FEMALE', 'OTHER']);
+export const orderStatusEnum = pgEnum('order_status', [ 'PENDING', 'RECEIVED', 'IN_PROCESS', 'READY', 'DONE', 'CANCELLED' ]);
+export const paymentStatusEnum = pgEnum('payment_status', ['PAID', 'UNPAID']);
+export const promoTypeEnum = pgEnum('promo_type', ['PERCENTAGE', 'NOMINAL']);
+export const promoScopeEnum = pgEnum('promo_scope', [ 'ALL', 'SPECIFIC_ITEMS', 'SPECIFIC_CUSTOMERS' ]);
+export const businessTypeEnum = pgEnum('business_type', [ 'JASA', 'FNB', 'RETAIL', 'PERSONAL', 'OTHER' ]);
+export const subscriptionPlanEnum = pgEnum('subscription_plan', [ 'FREE', 'PAID', 'RIZIYAN' ]);
+export const submissionStatusEnum = pgEnum('submission_status', [ 'PENDING', 'APPROVED', 'REJECTED' ]);
+
+export const users = pgTable('user', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name'),
+  email: text('email').notNull(),
+  emailVerified: timestamp('emailVerified', { mode: 'date' }),
+  password: text('password'),
+  image: text('image'),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const accounts = pgTable(
+  'account',
+  {
+    userId: uuid('userId')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    provider: text('provider').notNull(),
+    providerAccountId: text('providerAccountId').notNull(),
+    refresh_token: text('refresh_token'),
+    access_token: text('access_token'),
+    expires_at: integer('expires_at'),
+    token_type: text('token_type'),
+    scope: text('scope'),
+    id_token: text('id_token'),
+    session_state: text('session_state'),
+  },
+  (account) => ({
+    compoundKey: primaryKey({
+      columns: [account.provider, account.providerAccountId],
+    }),
+  }),
+);
+
+export const sessions = pgTable('session', {
+  sessionToken: text('sessionToken').primaryKey(),
+  userId: uuid('userId')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expires: timestamp('expires', { mode: 'date' }).notNull(),
+});
+
+export const refreshTokens = pgTable('refresh_token', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull(),
+  token: text('token').notNull().unique(),
+  expiresAt: timestamp('expires_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
+export const trackingWords = pgTable('tracking_words', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  word: varchar('word', { length: 30 }).notNull().unique(),
+  language: varchar('language', { length: 5 }).notNull(),
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
+export const apps = pgTable('apps', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: varchar('name', { length: 255 }).notNull(),
+  apiKey: varchar('api_key', { length: 255 }).notNull().unique(),
+  isActive: boolean('is_active').default(true),
+  subscriptionPlan: subscriptionPlanEnum('plan').default('FREE').notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+// Planned
+export const apiKeys = pgTable('api_keys', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id, { onDelete: 'cascade' })
+    .notNull(),
+  label: varchar('label', { length: 100 }).notNull(),
+  key: varchar('key', { length: 255 }).notNull().unique(),
+  isActive: boolean('is_active').default(true).notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true, mode: 'date' }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'date' }),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+// End Plan
+
+export const appSubmissions = pgTable('app_submissions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .references(() => users.id)
+    .notNull(),
+  businessName: varchar('business_name', { length: 255 }).notNull(),
+  businessType: businessTypeEnum('business_type'),
+  shortDescription: text('short_description'),
+  status: submissionStatusEnum('status').default('PENDING').notNull(),
+  reviewedBy: uuid('reviewed_by').references(() => users.id),
+  reviewedAt: timestamp('reviewed_at', { withTimezone: true, mode: 'date' }),
+  rejectionReason: text('rejection_reason'),
+  resultingAppId: uuid('resulting_app_id').references(() => apps.id),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
+export const userApps = pgTable('user_apps', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id')
+    .references(() => users.id)
+    .notNull(),
+  appId: uuid('app_id')
+    .references(() => apps.id)
+    .notNull(),
+  role: appRoleEnum('role').default('USER').notNull(),
+  status: joinStatusEnum('status').default('PENDING').notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const teamMembers = pgTable('team_members', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id, { onDelete: 'cascade' })
+    .notNull(),
+  name: text('name').notNull(),
+  phone: varchar('phone', { length: 20 }),
+  userId: uuid('user_id').references(() => users.id),
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
+export const appInvites = pgTable(
+  'app_invites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id')
+      .references(() => apps.id, { onDelete: 'cascade' })
+      .notNull(),
+    email: varchar('email', { length: 255 }).notNull(),
+    role: appRoleEnum('role').default('STAFF').notNull(),
+    invitedBy: uuid('invited_by').references(() => users.id),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+  },
+  (table) => ({
+    appEmailUnique: uniqueIndex('app_invites_app_email_unique').on(
+      table.appId,
+      table.email,
+    ),
+  }),
+);
+
+export const appSettings = pgTable(
+  'app_settings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id')
+      .references(() => apps.id, { onDelete: 'cascade' })
+      .notNull(),
+    key: varchar('key', { length: 100 }).notNull(),
+    value: jsonb('value').notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    appKeyUnique: uniqueIndex('app_settings_app_key_unique').on(
+      table.appId,
+      table.key,
+    ),
+  }),
+);
+
+export const items = pgTable('items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id, { onDelete: 'cascade' })
+    .notNull(),
+  name: text('name').notNull(),
+  sku: text('sku'),
+  price: decimal('price', { precision: 15, scale: 2 }).notNull(),
+  cogs: decimal('cogs', { precision: 15, scale: 2 }).default('0'),
+  category: text('category'),
+  type: itemTypeEnum('type').default('SERVICE').notNull(),
+  unit: varchar('unit', { length: 20 }),
+  isActive: boolean('is_active').default(true),
+  metadata: jsonb('metadata'),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const rawMaterials = pgTable('raw_materials', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id, { onDelete: 'cascade' })
+    .notNull(),
+  name: text('name').notNull(),
+  unit: varchar('unit', { length: 20 }),
+  category: varchar('category', { length: 100 }),
+  isActive: boolean('is_active').default(true).notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
+export const txItems = pgTable('transaction_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  transactionId: uuid('transaction_id')
+    .references(() => transactions.id, { onDelete: 'cascade' })
+    .notNull(),
+  rawMaterialId: uuid('raw_material_id').references(() => rawMaterials.id),
+  itemName: text('item_name').notNull(),
+  qty: decimal('qty', { precision: 10, scale: 2 }).notNull(),
+  unit: varchar('unit', { length: 20 }),
+  price: decimal('price', { precision: 15, scale: 2 }).notNull(),
+  subtotal: decimal('subtotal', { precision: 15, scale: 2 }).notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
+export const transactions = pgTable('transactions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id)
+    .notNull(),
+  txNumber: varchar('tx_number', { length: 50 }),
+  type: transactionTypeEnum('type').notNull(),
+  category: txCategoryEnum('category').notNull(),
+  amount: decimal('amount', { precision: 15, scale: 2 }).notNull(),
+  fee: decimal('fee', { precision: 15, scale: 2 }),
+  paymentMethod: varchar('payment_method', { length: 100 }),
+  paymentStatus: paymentStatusEnum('payment_status').default('PAID').notNull(),
+  paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }),
+  dueDate: timestamp('due_date', { withTimezone: true, mode: 'date' }),
+  teamMemberId: uuid('team_member_id').references(() => teamMembers.id),
+  description: varchar('description', { length: 255 }),
+  referenceId: uuid('reference_id'),
+  metadata: jsonb('metadata'),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
+export const customers = pgTable(
+  'customers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id')
+      .references(() => apps.id, { onDelete: 'cascade' })
+      .notNull(),
+    userId: uuid('user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    name: text('name').notNull(),
+    loyaltyPoints: integer('loyalty_points').default(0).notNull(),
+    phone: varchar('phone', { length: 20 }),
+    email: text('email'),
+    gender: genderEnum('gender'),
+    birthDate: timestamp('birth_date', { mode: 'date' }),
+    addressDetail: text('address_detail'),
+    village: varchar('village', { length: 100 }),
+    district: varchar('district', { length: 100 }),
+    city: varchar('city', { length: 100 }),
+    province: varchar('province', { length: 100 }),
+    postalCode: varchar('postal_code', { length: 10 }),
+    notes: text('notes'),
+    tags: jsonb('tags').$type<string[]>(),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    userAppUnique: uniqueIndex('customers_user_app_unique').on(
+      table.appId,
+      table.userId,
+    ),
+    appPhoneUnique: uniqueIndex('customers_app_phone_unique').on(
+      table.appId,
+      table.phone,
+    ),
+  }),
+);
+
+export const orders = pgTable('orders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id)
+    .notNull(),
+  handledBy: uuid('handled_by').references(() => users.id),
+  teamMemberId: uuid('team_member_id').references(() => teamMembers.id),
+  customerId: uuid('customer_id').references(() => customers.id),
+  dueDate: timestamp('due_date', { withTimezone: true, mode: 'date' }),
+  orderNumber: varchar('order_number', { length: 100 }).notNull(),
+  trackingToken: varchar('tracking_token', { length: 40 }).unique(),
+  totalAmount: decimal('total_amount', { precision: 15, scale: 2 }).notNull(),
+  totalCogs: decimal('total_cogs', { precision: 15, scale: 2 }).default('0'),
+  paymentMethod: varchar('payment_method', { length: 100 }),
+  paymentStatus: paymentStatusEnum('payment_status').default('PAID').notNull(),
+  paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }),
+  status: orderStatusEnum('status').default('RECEIVED').notNull(),
+  promoId: uuid('promo_id').references(() => promos.id),
+  discountAmount: decimal('discount_amount', {
+    precision: 15,
+    scale: 2,
+  }).default('0'),
+  finalAmount: decimal('final_amount', { precision: 15, scale: 2 }),
+  metadata: jsonb('metadata'),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const orderItems = pgTable('order_items', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  orderId: uuid('order_id')
+    .references(() => orders.id)
+    .notNull(),
+  itemId: uuid('item_id').references(() => items.id),
+  itemName: text('item_name').notNull(),
+  qty: decimal('qty', { precision: 10, scale: 2 }).notNull(),
+  price: decimal('price', { precision: 15, scale: 2 }).notNull(),
+  cogs: decimal('cogs', { precision: 15, scale: 2 }).default('0'),
+  subtotal: decimal('subtotal', { precision: 15, scale: 2 }).notNull(),
+  metadata: jsonb('metadata'),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
+export const auditLogs = pgTable('audit_logs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id').references(() => apps.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').references(() => users.id),
+  actorType: varchar('actor_type', { length: 10 })
+    .$type<'HUMAN' | 'SYSTEM'>()
+    .notNull()
+    .default('SYSTEM'),
+  action: auditActionEnum('action').notNull(),
+  entity: varchar('entity', { length: 100 }).notNull(),
+  entityId: uuid('entity_id'),
+  before: jsonb('before'),
+  after: jsonb('after'),
+  ipAddress: varchar('ip_address', { length: 45 }),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});
+
+export const promos = pgTable('promos', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id, { onDelete: 'cascade' })
+    .notNull(),
+  name: text('name').notNull(),
+  code: varchar('code', { length: 50 }),
+  type: promoTypeEnum('type').notNull(),
+  value: decimal('value', { precision: 15, scale: 2 }).notNull(),
+  minOrder: decimal('min_order', { precision: 15, scale: 2 }),
+  maxDiscount: decimal('max_discount', { precision: 15, scale: 2 }),
+  scope: promoScopeEnum('scope').default('ALL').notNull(),
+  itemIds: jsonb('item_ids').$type<string[]>(),
+  customerIds: jsonb('customer_ids').$type<string[]>(),
+  maxUsagePerCustomer: integer('max_usage_per_customer'),
+  isActive: boolean('is_active').default(true).notNull(),
+  startDate: timestamp('start_date', { withTimezone: true, mode: 'date' }),
+  endDate: timestamp('end_date', { withTimezone: true, mode: 'date' }),
+  usageLimit: integer('usage_limit'),
+  usageCount: integer('usage_count').default(0).notNull(),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const promoUsages = pgTable(
+  'promo_usages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id')
+      .references(() => apps.id, { onDelete: 'cascade' })
+      .notNull(),
+    promoId: uuid('promo_id')
+      .references(() => promos.id)
+      .notNull(),
+    orderId: uuid('order_id')
+      .references(() => orders.id)
+      .notNull(),
+    customerId: uuid('customer_id').references(() => customers.id),
+    discountAmount: decimal('discount_amount', {
+      precision: 15,
+      scale: 2,
+    }).notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+  },
+  (table) => ({
+    promoCustomerIdx: index('promo_usages_promo_customer_idx').on(
+      table.promoId,
+      table.customerId,
+    ),
+  }),
+);
+
+export const docCounters = pgTable(
+  'doc_counters',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id')
+      .references(() => apps.id, { onDelete: 'cascade' })
+      .notNull(),
+    prefix: varchar('prefix', { length: 20 }).notNull(),
+    date: varchar('date', { length: 10 }).notNull(),
+    seq: integer('seq').default(1).notNull(),
+  },
+  (t) => ({
+    uniqCounter: uniqueIndex('uniq_doc_counter').on(t.appId, t.prefix, t.date),
+  }),
+);
+
+export const attachments = pgTable('attachments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id, { onDelete: 'cascade' })
+    .notNull(),
+  uploadedBy: uuid('uploaded_by')
+    .references(() => users.id)
+    .notNull(),
+  fileName: text('file_name').notNull(),
+  originalName: text('original_name').notNull(),
+  mimeType: varchar('mime_type', { length: 100 }).notNull(),
+  fileSize: integer('file_size').notNull(),
+  storagePath: text('storage_path').notNull(),
+  note: text('note'),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+});';
+
+# common
+- '!edit // cotebek/src/common/config/env.validation.ts
+import * as Joi from 'joi';
+
+export const envValidationSchema = Joi.object({
+  // App
+  NODE_ENV: Joi.string()
+    .valid('development', 'production', 'test')
+    .default('development'),
+  PORT: Joi.number().default(3000),
+  // Database
+  DATABASE_URL: Joi.string().uri().required(),
+  // JWT
+  JWT_SECRET: Joi.string().min(32).required(),
+  // Google OAuth
+  GOOGLE_CLIENT_ID: Joi.string().required(),
+  // CORS (optional — defaults to *)
+  ALLOWED_ORIGINS: Joi.string().optional(),
+
+  SWAGGER_USER: Joi.string().optional(),
+  SWAGGER_PASS: Joi.string().optional(),
+});';
+
+- '// cotebek/src/common/constants/enums.constant.ts
+export const APP_ROLES = {
+  OWNER: 'OWNER',
+  ADMIN: 'ADMIN',
+  STAFF: 'STAFF',
+  USER: 'USER',
+  DEV: 'DEV',
+} as const;
+
+export const JOIN_STATUS = {
+  PENDING: 'PENDING',
+  ACTIVE: 'ACTIVE',
+  REJECTED: 'REJECTED',
+} as const;
+
+export const AUDIT_ACTIONS = {
+  // Orders
+  CREATE_ORDER: 'CREATE_ORDER',
+  UPDATE_ORDER_STATUS: 'UPDATE_ORDER_STATUS',
+  MARK_ORDER_PAID: 'MARK_ORDER_PAID',
+  // Attachments
+  UPLOAD_ATTACHMENT: 'UPLOAD_ATTACHMENT',
+  DELETE_ATTACHMENT: 'DELETE_ATTACHMENT',
+  // Items
+  CREATE_ITEM: 'CREATE_ITEM',
+  UPDATE_ITEM: 'UPDATE_ITEM',
+  DELETE_ITEM: 'DELETE_ITEM',
+  // Apps & Members
+  CREATE_APP: 'CREATE_APP',
+  REQUEST_JOIN: 'REQUEST_JOIN',
+  APPROVE_MEMBER: 'APPROVE_MEMBER',
+  REMOVE_MEMBER: 'REMOVE_MEMBER',
+  INVITE_MEMBER: 'INVITE_MEMBER',
+  CREATE_TEAM_MEMBER: 'CREATE_TEAM_MEMBER',
+  // Transactions
+  CREATE_TRANSACTION: 'CREATE_TRANSACTION',
+  MARK_TRANSACTION_PAID: 'MARK_TRANSACTION_PAID',
+  // Customers
+  CREATE_CUSTOMER: 'CREATE_CUSTOMER',
+  UPDATE_CUSTOMER: 'UPDATE_CUSTOMER',
+  DELETE_CUSTOMER: 'DELETE_CUSTOMER',
+  // Promos
+  CREATE_PROMO: 'CREATE_PROMO',
+  UPDATE_PROMO: 'UPDATE_PROMO',
+  DELETE_PROMO: 'DELETE_PROMO',
+  // App Settings
+  UPDATE_APP_SETTINGS: 'UPDATE_APP_SETTINGS',
+  // Auth
+  USER_LOGIN: 'USER_LOGIN',
+  // Raw Materials
+  CREATE_RAW_MATERIAL: 'CREATE_RAW_MATERIAL',
+  UPDATE_RAW_MATERIAL: 'UPDATE_RAW_MATERIAL',
+} as const;
+
+export enum OrderStatus {
+  RECEIVED = 'RECEIVED',
+  IN_PROCESS = 'IN_PROCESS',
+  READY = 'READY',
+  DONE = 'DONE',
+  CANCELLED = 'CANCELLED',
+}
+
+export enum TransactionType {
+  IN = 'IN',
+  OUT = 'OUT',
+}
+
+export enum TransactionCategory {
+  SALES = 'SALES',
+  EXPENSE = 'EXPENSE',
+  FUND_IN = 'FUND_IN',
+  FUND_OUT = 'FUND_OUT',
+  OTHER = 'OTHER',
+  ADJUSTMENT = 'ADJUSTMENT',
+  CAPEX = 'CAPEX',
+}
+
+export enum ItemType {
+  SERVICE = 'SERVICE',
+  GOOD = 'GOOD',
+}
+
+export enum Gender {
+  MALE = 'MALE',
+  FEMALE = 'FEMALE',
+  OTHER = 'OTHER',
+}
+
+export enum PromoType {
+  PERCENTAGE = 'PERCENTAGE',
+  NOMINAL = 'NOMINAL',
+}
+
+export enum PromoScope {
+  ALL = 'ALL',
+  SPECIFIC_ITEMS = 'SPECIFIC_ITEMS',
+  SPECIFIC_CUSTOMERS = 'SPECIFIC_CUSTOMERS',
+}
+
+export type AppRole = (typeof APP_ROLES)[keyof typeof APP_ROLES];
+export type JoinStatus = (typeof JOIN_STATUS)[keyof typeof JOIN_STATUS];
+export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];';
+
+- '// cotebek/src/common/constants/settings.constant.ts
+export const SETTINGS_KEYS = {
+  // Business
+  BUSINESS_TYPE: 'business_type',
+  BUSINESS_NAME: 'business_name',
+  BUSINESS_ADDRESS: 'business_address',
+  BUSINESS_PHONE: 'business_phone',
+  BUSINESS_HOURS: 'business_hours',
+  // Finance
+  CURRENCY: 'currency',
+  TAX_RATE: 'tax_rate',
+  TAX_ENABLED: 'tax_enabled',
+  // Localization
+  TIMEZONE: 'timezone',
+  // Laundry-specific
+  DEFAULT_DUE_DAYS: 'default_due_days',
+  EXPRESS_DUE_HOURS: 'express_due_hours',
+  MINIMUM_WEIGHT_KG: 'minimum_weight_kg',
+  WEIGHT_UNIT: 'weight_unit',
+  // Receipt
+  RECEIPT_FOOTER: 'receipt_footer',
+  // Dashboard
+  DASHBOARD_WINDOW_DAYS: 'dashboard_window_days',
+} as const;
+
+export type SettingsKey = (typeof SETTINGS_KEYS)[keyof typeof SETTINGS_KEYS];';
+
+- '// cotebek/src/common/decorators/public.decorator.ts
+import { SetMetadata } from '@nestjs/common';
+
+export const IS_PUBLIC_KEY = 'isPublic';
+export const Public = () => SetMetadata(IS_PUBLIC_KEY, true);';
+
+- '// cotebek/src/common/decorators/roles.decorator.ts
+import { SetMetadata } from '@nestjs/common';
+import { AppRole } from '../constants/enums.constant';
+
+export const ROLES_KEY = 'roles';
+export const Roles = (...roles: AppRole[]) => SetMetadata(ROLES_KEY, roles);';
+
+- '// cotebek/src/common/dto/pagination.dto.ts
+import { IsOptional, IsInt, Min, Max } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class PaginationDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number = 50;
+
+  get offset(): number {
+    return ((this.page ?? 1) - 1) * (this.limit ?? 50);
+  }
+}';
+
+- '// cotebek/src/common/filters/http-exception.filter.ts
+import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import { ThrottlerException } from '@nestjs/throttler';
+import { Response } from 'express';
+
+@Catch()
+export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpExceptionFilter.name);
+
+  catch(exception: unknown, host: ArgumentsHost) {
+    const ctx = host.switchToHttp();
+    const response = ctx.getResponse<Response>();
+
+    if (exception instanceof ThrottlerException) {
+      return response.status(429).json({
+        success: false,
+        statusCode: 429,
+        message: 'Too many requests. Please slow down and try again later.',
+      });
+    }
+
+    const status =
+      exception instanceof HttpException
+        ? exception.getStatus()
+        : HttpStatus.INTERNAL_SERVER_ERROR;
+
+    if (status === HttpStatus.INTERNAL_SERVER_ERROR) {
+      this.logger.error(
+        exception instanceof Error ? exception.message : 'Unknown exception',
+        exception instanceof Error ? exception.stack : undefined,
+      );
+    }
+
+    const exceptionResponse =
+      exception instanceof HttpException
+        ? exception.getResponse()
+        : 'Internal server error';
+
+    const message =
+      typeof exceptionResponse === 'string'
+        ? exceptionResponse
+        : ((exceptionResponse as any).message ?? 'Something went wrong');
+
+    response.status(status).json({
+      success: false,
+      statusCode: status,
+      message: Array.isArray(message) ? message[0] : message,
+      errors: Array.isArray(message) ? message : undefined,
+    });
+  }
+}';
+
+- '!edit // cotebek/src/common/guards/roles.guard.ts
+import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { ROLES_KEY } from '../decorators/roles.decorator';
+import { AppRole } from '../constants/enums.constant';
+import { DRIZZLE } from '../../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../../database/schema';
+import { and, eq } from 'drizzle-orm';
+import { JOIN_STATUS } from '../constants/enums.constant';
+
+@Injectable()
+export class RolesGuard implements CanActivate {
+  constructor(
+    private reflector: Reflector,
+    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const requiredRoles = this.reflector.getAllAndOverride<AppRole[]>(
+      ROLES_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+
+    if (!requiredRoles || requiredRoles.length === 0) return true;
+
+    const request = context.switchToHttp().getRequest();
+    const user = request.user;
+    const appInfo = request.appInfo;
+
+    if (!appInfo?.id) return true;
+
+    if (!user?.id) {
+      throw new ForbiddenException('Authentication required for this action.');
+    }
+
+    const membership = await this.db
+      .select({ role: schema.userApps.role })
+      .from(schema.userApps)
+      .where(
+        and(
+          eq(schema.userApps.userId, user.id),
+          eq(schema.userApps.appId, appInfo.id),
+          eq(schema.userApps.status, JOIN_STATUS.ACTIVE),
+        ),
+      )
+      .limit(1);
+
+    if (!membership[0]) {
+      throw new ForbiddenException('You are not an active member of this app.');
+    }
+
+    const userRole = membership[0].role as AppRole;
+
+    if (!requiredRoles.includes(userRole)) {
+      throw new ForbiddenException(
+        `Access denied. Required role: ${requiredRoles.join(' or ')}.`,
+      );
+    }
+
+    request.user.role = userRole;
+
+    return true;
+  }
+}';
+
+- '// common/guards/superadmin.guard.ts
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+
+@Injectable()
+export class SuperadminGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const request = context.switchToHttp().getRequest();
+    const email = request.user?.email;
+    const allowedEmails = (process.env.SUPERADMIN_EMAILS ?? '')
+      .split(',')
+      .map((e) => e.trim());
+
+    if (!email || !allowedEmails.includes(email)) {
+      throw new ForbiddenException('Superadmin access required.');
+    }
+    return true;
+  }
+}';
+
+- '// cotebek/src/common/interceptors/response.interceptor.ts
+import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
+import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
+
+export interface StandardResponse<T> {
+  success: boolean;
+  statusCode: number;
+  message: string;
+  data?: T;
+}
+
+@Injectable()
+export class ResponseInterceptor<T> implements NestInterceptor<T, StandardResponse<T>> {
+  intercept(context: ExecutionContext, next: CallHandler): Observable<StandardResponse<T>> {
+    const statusCode = context.switchToHttp().getResponse().statusCode;
+
+    return next.handle().pipe(
+      map((response) => {
+        const { message, data, ...rest } = response ?? {};
+
+        return {
+          success: true,
+          statusCode,
+          message: message ?? 'OK',
+          ...(data !== undefined && { data }),
+          ...(Object.keys(rest).length > 0 && { meta: rest }),
+        };
+      }),
+    );
+  }
+}';
+
+- '// cotebek/src/common/utils/api-key.util.ts
+import * as crypto from 'crypto';
+
+const KEY_PREFIX = 'cote_api_';
+
+export function generateApiKey(): {
+  rawKey: string;
+  keyHash: string;
+  keyPrefix: string;
+} {
+  const random = crypto.randomBytes(32).toString('hex');
+  const rawKey = `${KEY_PREFIX}${random}`;
+  return {
+    rawKey,
+    keyHash: hashApiKey(rawKey),
+    keyPrefix: rawKey.slice(0, 12),
+  };
+}
+
+export function hashApiKey(rawKey: string): string {
+  return crypto.createHash('sha256').update(rawKey).digest('hex');
+}';
+
+- '!edit // cotebek/src/common/utils/doc-number.util.ts
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../../database/schema';
+import { eq, and, sql } from 'drizzle-orm';
+
+export type DocType = 'order' | 'transaction';
+
+export async function generateDocNumber(
+  db: NodePgDatabase<typeof schema>,
+  appId: string,
+  type: DocType,
+  overrideDate?: string,
+): Promise<string> {
+  const settingKey = type === 'order' ? 'order_prefix' : 'tx_prefix';
+  const defaultPrefix = type === 'order' ? 'ORD' : 'TRX';
+
+  const setting = await db
+    .select({ value: schema.appSettings.value })
+    .from(schema.appSettings)
+    .where(
+      and(
+        eq(schema.appSettings.appId, appId),
+        eq(schema.appSettings.key, settingKey),
+      ),
+    )
+    .limit(1);
+
+  const raw = setting[0]?.value;
+  const prefix = raw ? String(raw).replace(/^"|"$/g, '') : defaultPrefix;
+
+  const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+  const baseDate = overrideDate
+    ? new Date(overrideDate)
+    : new Date(Date.now() + WIB_OFFSET_MS);
+  const ymd = baseDate.toISOString().slice(0, 10).replace(/-/g, '');
+
+  const [{ seq }] = await db
+    .insert(schema.docCounters)
+    .values({ appId, prefix, date: ymd, seq: 1 })
+    .onConflictDoUpdate({
+      target: [
+        schema.docCounters.appId,
+        schema.docCounters.prefix,
+        schema.docCounters.date,
+      ],
+      set: { seq: sql`${schema.docCounters.seq} + 1` },
+    })
+    .returning({ seq: schema.docCounters.seq });
+
+  return `${prefix}-${ymd}-${String(seq).padStart(4, '0')}`;
+}';
+
+- '// cotebek/src/common/utils/paginate.util.ts
+export interface PaginatedResult<T> {
+  data: T[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasNextPage: boolean;
+    hasPrevPage: boolean;
+  };
+}
+
+export function paginate<T>(
+  data: T[],
+  total: number,
+  page: number,
+  limit: number,
+): PaginatedResult<T> {
+  const totalPages = Math.ceil(total / limit);
+  return {
+    data,
+    meta: {
+      total,
+      page,
+      limit,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1,
+    },
+  };
+}';
+
+- '// cotebek/src/common/utils/report-theme.util.ts
+export type ReportThemeInput = {
+  businessName?: string | null;
+  businessType?: string | null;
+  primaryColor?: string | null;
+  phone?: string | null;
+  websiteUrl?: string | null;
+  receiptFooter?: string | null;
+};
+
+export type ReportTheme = {
+  businessName: string;
+  businessType: string;
+  footerLine: string;
+  colors: {
+    primary: string;
+    primarySoft: string;
+    primaryDark: string;
+    primaryDarkSoft: string;
+    onPrimary: string;
+  };
+  ui: UiTheme | null;
+};
+
+export type UiThemeTokens = Record<string, string>;
+
+export type UiTheme = {
+  light: UiThemeTokens;
+  dark: UiThemeTokens;
+};
+
+export const BRAND_MARK = 'Powered by CoTE System';
+
+export const DEFAULT_PRIMARY = '#D88900';
+
+export const SEMANTIC: Record<string, string> = {
+  blue: '#2563EB',
+  blueSoft: '#EFF6FF',
+  green: '#059669',
+  greenSoft: '#ECFDF5',
+  purple: '#7C3AED',
+  purpleSoft: '#F5F3FF',
+  orange: '#EA580C',
+  orangeSoft: '#FFF7ED',
+  pink: '#DB2777',
+  pinkSoft: '#FDF2F8',
+  text: '#0F172A',
+  muted: '#64748B',
+  subtle: '#334155',
+  border: '#D7E0E9',
+  surface: '#F1F5F9',
+  white: '#FFFFFF',
+  danger: '#DC2626',
+  dangerSoft: '#FEF2F2',
+};
+
+export function normalizeHex(value?: string | null): string | null {
+  if (!value) return null;
+
+  let v = value.trim();
+  if (!v) return null;
+  if (!v.startsWith('#')) v = `#${v}`;
+  if (!/^#[0-9a-fA-F]{6}$/.test(v)) return null;
+
+  return v.toUpperCase();
+}
+
+function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const r = parseInt(hex.slice(1, 3), 16) / 255;
+  const g = parseInt(hex.slice(3, 5), 16) / 255;
+  const b = parseInt(hex.slice(5, 7), 16) / 255;
+
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+
+  if (max === min) return { h: 0, s: 0, l };
+
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+
+  let h = 0;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+
+  return { h: h * 60, s, l };
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l);
+
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const color = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(255 * color)
+      .toString(16)
+      .padStart(2, '0');
+  };
+
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+}
+
+function relativeLuminance(hex: string): number {
+  const channel = (v: number) =>
+    v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+
+  const r = channel(parseInt(hex.slice(1, 3), 16) / 255);
+  const g = channel(parseInt(hex.slice(3, 5), 16) / 255);
+  const b = channel(parseInt(hex.slice(5, 7), 16) / 255);
+
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function buildReportTheme(input: ReportThemeInput): ReportTheme {
+  const custom = normalizeHex(input.primaryColor);
+  const primary = custom ?? DEFAULT_PRIMARY;
+
+  let primaryDark: string;
+  let primaryDarkSoft: string;
+  let primarySoft: string;
+
+  if (custom) {
+    const { h, s } = hexToHsl(custom);
+    const sat = Math.min(s, 0.65);
+
+    primaryDark = hslToHex(h, sat, 0.16);
+    primaryDarkSoft = hslToHex(h, sat, 0.22);
+    primarySoft = hslToHex(h, Math.min(s, 0.9), 0.93);
+  } else {
+    primaryDark = '#0A192F';
+    primaryDarkSoft = '#10233D';
+    primarySoft = '#FFF4D6';
+  }
+
+  const onPrimary = relativeLuminance(primary) > 0.4 ? '#0F172A' : '#FFFFFF';
+
+  const footerLine = [input.phone, input.websiteUrl]
+    .map((v) => v?.trim())
+    .filter((v): v is string => !!v)
+    .join(' · ');
+
+  return {
+    businessName: input.businessName?.trim() || 'CoTE System',
+    businessType: input.businessType?.trim() || 'JASA',
+    footerLine,
+    colors: { primary, primarySoft, primaryDark, primaryDarkSoft, onPrimary },
+    ui: custom ? buildUiTheme(custom) : null,
+  };
+}
+
+export function toArgb(hex: string): string {
+  return `FF${hex.replace('#', '')}`.toUpperCase();
+}
+
+export function buildUiTheme(primaryHex: string): UiTheme {
+  const { h, s, l } = hexToHsl(primaryHex);
+  const sat = Math.min(s, 0.85);
+  const clamp = (v: number, min: number, max: number) =>
+    Math.min(max, Math.max(min, v));
+  const shade = (lightness: number, saturation = sat) =>
+    hslToHex(h, saturation, lightness);
+
+  const onPrimary = relativeLuminance(primaryHex) > 0.4 ? '#0F172A' : '#FFFFFF';
+
+  const darkPrimaryL = clamp(Math.max(l + 0.08, 0.5), 0, 0.62);
+  const darkPrimary = shade(darkPrimaryL);
+  const darkOnPrimary =
+    relativeLuminance(darkPrimary) > 0.4 ? '#0A192F' : '#FFFFFF';
+
+  return {
+    light: {
+      '--primary': primaryHex,
+      '--primary-foreground': onPrimary,
+      '--primary-hover': shade(clamp(l - 0.08, 0.25, 0.9)),
+      '--primary-active': shade(clamp(l - 0.16, 0.2, 0.85)),
+      '--primary-subtle': shade(0.93, Math.min(s, 0.9)),
+      '--ring': primaryHex,
+      '--accent': shade(0.93, Math.min(s, 0.9)),
+      '--accent-foreground': shade(0.3),
+      '--accent-hover': shade(0.89, Math.min(s, 0.9)),
+      '--accent-active': shade(0.84, Math.min(s, 0.9)),
+      '--sidebar-primary': primaryHex,
+      '--sidebar-primary-foreground': onPrimary,
+      '--sidebar-ring': primaryHex,
+      '--sidebar-selected': shade(0.93, Math.min(s, 0.9)),
+      '--sidebar-selected-foreground': shade(0.3),
+    },
+    dark: {
+      '--primary': darkPrimary,
+      '--primary-foreground': darkOnPrimary,
+      '--primary-hover': shade(clamp(darkPrimaryL + 0.07, 0, 0.75)),
+      '--primary-active': shade(clamp(darkPrimaryL - 0.06, 0.3, 1)),
+      '--primary-subtle': shade(0.18, sat * 0.5),
+      '--ring': darkPrimary,
+      '--accent': shade(0.22, 0.25),
+      '--accent-foreground': '#F8FAFC',
+      '--accent-hover': shade(0.27, 0.25),
+      '--accent-active': shade(0.18, 0.25),
+      '--sidebar-primary': darkPrimary,
+      '--sidebar-primary-foreground': darkOnPrimary,
+      '--sidebar-ring': darkPrimary,
+      '--sidebar-selected': shade(0.2, 0.4),
+      '--sidebar-selected-foreground': shade(0.82, 0.65),
+    },
+  };
+}';
+
+- '// cotebek/src/common/utils/tracking-token.util.ts
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../../database/schema';
+import { eq } from 'drizzle-orm';
+import { TrackingWordsService } from '../services/tracking-words.service';
+
+function randomSuffix(length = 6): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let out = '';
+  for (let i = 0; i < length; i++) {
+    out += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return out;
+}
+
+export async function generateTrackingToken(
+  db: NodePgDatabase<typeof schema>,
+  wordsService: TrackingWordsService,
+): Promise<string> {
+  const MAX_ATTEMPTS = 5;
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    const token = `${wordsService.getRandomWord()}-${randomSuffix()}`;
+
+    const existing = await db
+      .select({ id: schema.orders.id })
+      .from(schema.orders)
+      .where(eq(schema.orders.trackingToken, token))
+      .limit(1);
+
+    if (!existing[0]) return token;
+  }
+
+  throw new Error('Failed to generate unique tracking token after retries.');
+}';
+
+- '// cotebek/src/common/controllers/audit-logs.controller.ts
+import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiSecurity, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { AuditService } from '../services/audit.service';
+import { PaginationDto } from '../dto/pagination.dto';
+import { DualAuthGuard } from '../../auth/dual-auth/dual-auth.guard';
+import { RolesGuard } from '../guards/roles.guard';
+import { Roles } from '../decorators/roles.decorator';
+import { APP_ROLES } from '../constants/enums.constant';
+import { SkipThrottle } from '@nestjs/throttler';
+
+@ApiTags('Audit Logs')
+@ApiSecurity('ApiKey')
+@ApiBearerAuth('JWT')
+@Controller('audit-logs')
+@SkipThrottle({ strict: true })
+@UseGuards(DualAuthGuard, RolesGuard)
+export class AuditLogsController {
+  constructor(private readonly auditService: AuditService) {}
+
+  @Get()
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  @ApiOperation({ summary: 'Get audit log history for this app' })
+  findAll(@Req() req: any, @Query() pagination: PaginationDto) {
+    return this.auditService.findAll(req.appInfo.id, pagination);
+  }
+}';
+
+- '!edit // cotebek/src/common/services/audit.service.ts
+import { Inject, Injectable } from '@nestjs/common';
+import { DRIZZLE } from '../../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../../database/schema';
+import { AuditAction } from '../constants/enums.constant';
+import { PaginationDto } from '../dto/pagination.dto';
+import { paginate } from '../utils/paginate.util';
+import { eq, desc, count } from 'drizzle-orm';
+
+export interface AuditPayload {
+  appId?: string | null;
+  userId?: string | null;
+  action: AuditAction;
+  entity: string;
+  entityId?: string | null;
+  before?: Record<string, unknown> | null;
+  after?: Record<string, unknown> | null;
+  ipAddress?: string | null;
+}
+
+@Injectable()
+export class AuditService {
+  constructor(@Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>) {}
+
+  async log(payload: AuditPayload): Promise<void> {
+    await this.db.insert(schema.auditLogs).values({
+      appId: payload.appId,
+      userId: payload.userId ?? null,
+      actorType: payload.userId ? 'HUMAN' : 'SYSTEM',
+      action: payload.action,
+      entity: payload.entity,
+      entityId: payload.entityId ?? null,
+      before: payload.before ?? null,
+      after: payload.after ?? null,
+      ipAddress: payload.ipAddress ?? null,
+    });
+  }
+
+  async findAll(appId: string, pagination: PaginationDto) {
+    const page = pagination.page ?? 1;
+    const limit = pagination.limit ?? 20;
+
+    const [logs, totalResult] = await Promise.all([
+      this.db
+        .select({
+          id: schema.auditLogs.id,
+          actorType: schema.auditLogs.actorType,
+          userId: schema.auditLogs.userId,
+          userName: schema.users.name,
+          userEmail: schema.users.email,
+          action: schema.auditLogs.action,
+          entity: schema.auditLogs.entity,
+          entityId: schema.auditLogs.entityId,
+          before: schema.auditLogs.before,
+          after: schema.auditLogs.after,
+          ipAddress: schema.auditLogs.ipAddress,
+          createdAt: schema.auditLogs.createdAt,
+        })
+        .from(schema.auditLogs)
+        .leftJoin(schema.users, eq(schema.auditLogs.userId, schema.users.id))
+        .where(eq(schema.auditLogs.appId, appId))
+        .orderBy(desc(schema.auditLogs.createdAt))
+        .limit(limit)
+        .offset(pagination.offset),
+
+      this.db
+        .select({ total: count() })
+        .from(schema.auditLogs)
+        .where(eq(schema.auditLogs.appId, appId)),
+    ]);
+
+    return {
+      message: 'Audit log successfully retrieved.',
+      ...paginate(logs, Number(totalResult[0].total), page, limit),
+    };
+  }
+}';
+
+- '// cotebek/src/common/audit-logs.module.ts
+import { Module } from '@nestjs/common';
+import { AuditLogsController } from './controllers/audit-logs.controller';
+import { AuditModule } from './audit.module';
+import { AuthModule } from '../auth/auth.module';
+
+@Module({
+  imports: [AuditModule, AuthModule],
+  controllers: [AuditLogsController],
+})
+export class AuditLogsModule {}';
+
+- '// cotebek/src/common/audit.module.ts
+import { Module } from '@nestjs/common';
+import { AuditService } from './services/audit.service';
+
+@Module({
+  providers: [AuditService],
+  exports: [AuditService],
+})
+export class AuditModule {}';
+
+- '// cotebek/src/common/services/logger.service.ts
+import { Injectable, Logger, LoggerService } from '@nestjs/common';
+
+@Injectable()
+export class AppLogger implements LoggerService {
+  private readonly logger = new Logger();
+
+  log(message: string, context?: string) {
+    if (process.env.NODE_ENV !== 'test') {
+      this.logger.log(message, context);
+    }
+  }
+
+  error(message: string, trace?: string, context?: string) {
+    this.logger.error(message, trace, context);
+  }
+
+  warn(message: string, context?: string) {
+    this.logger.warn(message, context);
+  }
+
+  debug(message: string, context?: string) {
+    if (process.env.NODE_ENV === 'development') {
+      this.logger.debug(message, context);
+    }
+  }
+}';
+
+- '// cotebek/src/common/services/tracking-words.service.ts
+import { Injectable, Inject, OnModuleInit, Logger } from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
+import { DRIZZLE } from '../../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../../database/schema';
+import { eq } from 'drizzle-orm';
+
+@Injectable()
+export class TrackingWordsService implements OnModuleInit {
+  private readonly logger = new Logger(TrackingWordsService.name);
+  private words: string[] = [];
+
+  constructor(@Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>) {}
+
+  async onModuleInit() {
+    await this.reload();
+  }
+
+  @Interval(6 * 60 * 60 * 1000)
+  async reload() {
+    const rows = await this.db
+      .select({ word: schema.trackingWords.word })
+      .from(schema.trackingWords)
+      .where(eq(schema.trackingWords.isActive, true));
+
+    if (rows.length === 0) {
+      this.logger.warn(
+        'No active tracking words found in DB. Keeping previous cache.',
+      );
+      return;
+    }
+
+    this.words = rows.map((r) => r.word);
+    this.logger.log(`Tracking words reloaded: ${this.words.length} words.`);
+  }
+
+  getRandomWord(): string {
+    if (this.words.length === 0) {
+      return 'order';
+    }
+    return this.words[Math.floor(Math.random() * this.words.length)];
+  }
+}';
+
+# auth
+- '// cotebek/src/auth/dto/google-login.dto.ts
+import { IsString, IsNotEmpty } from 'class-validator';
+
+export class GoogleLoginDto {
+  @IsString()
+  @IsNotEmpty()
+  idToken: string;
+}';
+
+- '// cotebek/src/auth/dto/login.dto.ts
+import { IsEmail, IsString, MinLength } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+
+export class LoginDto {
+  @ApiProperty({ example: 'user@example.com' })
+  @IsEmail()
+  email: string;
+
+  @ApiProperty({ example: 'password123' })
+  @IsString()
+  @MinLength(6)
+  password: string;
+}';
+
+- '// cotebek/src/auth/dto/logout.dto.ts
+import { IsString, IsNotEmpty } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+
+export class LogoutDto {
+  @ApiProperty({ description: 'Refresh token to invalidate' })
+  @IsString()
+  @IsNotEmpty()
+  refreshToken: string;
+}';
+
+- '// cotebek/src/auth/dto/refresh-token.dto.ts
+import { IsString, IsNotEmpty } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+
+export class RefreshTokenDto {
+  @ApiProperty({ description: 'Valid refresh token' })
+  @IsString()
+  @IsNotEmpty()
+  refreshToken: string;
+}';
+
+- '// cotebek/src/auth/api-key/api-key.guard.ts
+import { CanActivate, ExecutionContext, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { DRIZZLE } from '../../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../../database/schema';
+import { eq } from 'drizzle-orm';
+
+@Injectable()
+export class ApiKeyGuard implements CanActivate {
+  constructor(
+    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest();
+    const apiKey = request.headers['x-api-key'];
+
+    if (!apiKey) {
+      throw new UnauthorizedException('Rejected. API Key not found in headers.');
+    }
+
+    const foundApps = await this.db
+      .select()
+      .from(schema.apps)
+      .where(eq(schema.apps.apiKey, apiKey))
+      .limit(1);
+
+    const app = foundApps[0];
+
+    if (!app || !app.isActive) {
+      throw new UnauthorizedException('Rejected. Invalid API Key or app is inactive.');
+    }
+
+    request.appInfo = app;
+
+    return true;
+  }
+}';
+
+- '// cotebek/src/auth/dual-auth/dual-auth.guard.ts
+import { CanActivate, ExecutionContext, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { DRIZZLE } from '../../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../../database/schema';
+import { eq } from 'drizzle-orm';
+import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
+import { IS_PUBLIC_KEY } from 'src/common/decorators/public.decorator';
+
+@Injectable()
+export class DualAuthGuard implements CanActivate {
+  constructor(
+    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+    private jwtService: JwtService,
+    private config: ConfigService,
+    private reflector: Reflector,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) return true;
+
+    const request = context.switchToHttp().getRequest();
+
+    const apiKey = request.headers['x-api-key'];
+    if (!apiKey) throw new UnauthorizedException('API Key not found.');
+
+    const foundApp = await this.db
+      .select()
+      .from(schema.apps)
+      .where(eq(schema.apps.apiKey, apiKey))
+      .limit(1);
+
+    if (!foundApp[0] || !foundApp[0].isActive) {
+      throw new UnauthorizedException('Invalid or inactive API Key.');
+    }
+
+    request.appInfo = foundApp[0];
+
+    const authHeader = request.headers['authorization'];
+    if (authHeader?.startsWith('Bearer ')) {
+      try {
+        const token = authHeader.split(' ')[1];
+        const payload = this.jwtService.verify(token, {
+          secret: this.config.get<string>('JWT_SECRET'),
+        });
+        request.user = { id: payload.sub, email: payload.email };
+      } catch {
+        request.user = null;
+      }
+    } else {
+      request.user = null;
+    }
+
+    return true;
+  }
+}';
+
+- '// cotebek/src/auth/auth.controller.ts
+import { Controller, Post, Body, HttpCode, HttpStatus, Req, UseGuards, Get } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { RefreshTokenDto } from './dto/refresh-token.dto';
+import { LogoutDto } from './dto/logout.dto';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { LoginDto } from './dto/login.dto';
+import { Throttle } from '@nestjs/throttler';
+import { GoogleLoginDto } from './dto/google-login.dto';
+import { DualAuthGuard } from './dual-auth/dual-auth.guard';
+
+@ApiTags('Auth')
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Throttle({ strict: { ttl: 60_000, limit: 10 } })
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Login with email & password' })
+  @ApiResponse({ status: 200, description: 'Login successful.' })
+  @ApiResponse({ status: 401, description: 'Invalid credentials.' })
+  login(@Req() req: any, @Body() dto: LoginDto) {
+    return this.authService.login(dto.email, dto.password, req.ip);
+  }
+
+  @Throttle({ strict: { ttl: 60_000, limit: 10 } })
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Login or register using Google ID token' })
+  @ApiResponse({ status: 200, description: 'Login successful.' })
+  @ApiResponse({ status: 401, description: 'Invalid Google token.' })
+  loginWithGoogle(@Req() req: any, @Body() dto: GoogleLoginDto) {
+    return this.authService.loginWithGoogle(dto.idToken, req.ip);
+  }
+
+  @Throttle({ strict: { ttl: 60_000, limit: 20 } })
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Refresh access token using refresh token' })
+  @ApiResponse({ status: 200, description: 'New token pair returned.' })
+  @ApiResponse({
+    status: 401,
+    description: 'Invalid or expired refresh token.',
+  })
+  refresh(@Body() dto: RefreshTokenDto) {
+    return this.authService.refresh(dto.refreshToken);
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Logout and invalidate refresh token' })
+  @ApiResponse({ status: 200, description: 'Logged out successfully.' })
+  logout(@Body() dto: LogoutDto) {
+    return this.authService.logout(dto.refreshToken);
+  }
+
+  @UseGuards(DualAuthGuard)
+  @Get('membership')
+  async getMembership(@Req() req: any) {
+    if (!req.user?.id || !req.appInfo?.id) {
+      return { data: { isMember: false, role: null } };
+    }
+
+    const membership = await this.authService.getMembership(
+      req.appInfo.id,
+      req.user.id,
+    );
+    return { data: membership };
+  }
+}';
+
+- '// cotebek/src/auth/auth.service.ts
+import { Injectable, Inject, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
+import { DRIZZLE } from '../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../database/schema';
+import { eq, and, gt, lt } from 'drizzle-orm';
+import * as crypto from 'crypto';
+import { AuditService } from 'src/common/services/audit.service';
+import { AUDIT_ACTIONS, JOIN_STATUS } from 'src/common/constants/enums.constant';
+import * as bcrypt from 'bcrypt';
+import { OAuth2Client, TokenPayload } from 'google-auth-library';
+
+@Injectable()
+export class AuthService {
+  private googleClient: OAuth2Client;
+  constructor(
+    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+    private jwtService: JwtService,
+    private config: ConfigService,
+    private auditService: AuditService,
+  ) {
+    this.googleClient = new OAuth2Client(
+      this.config.get<string>('GOOGLE_CLIENT_ID'),
+    );
+  }
+
+  generateAccessToken(payload: {
+    sub: string;
+    email: string;
+    name?: string | null;
+  }) {
+    return this.jwtService.sign(payload, {
+      secret: this.config.get<string>('JWT_SECRET'),
+      expiresIn: '15m',
+    });
+  }
+
+  generateRefreshToken(): string {
+    return crypto.randomBytes(64).toString('hex');
+  }
+
+  async saveRefreshToken(userId: string, token: string) {
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 7);
+
+    await this.db.insert(schema.refreshTokens).values({
+      userId,
+      token,
+      expiresAt,
+    });
+  }
+
+  async refresh(refreshToken: string) {
+    const existing = await this.db
+      .select({
+        id: schema.refreshTokens.id,
+        userId: schema.refreshTokens.userId,
+        email: schema.users.email,
+      })
+      .from(schema.refreshTokens)
+      .innerJoin(schema.users, eq(schema.refreshTokens.userId, schema.users.id))
+      .where(
+        and(
+          eq(schema.refreshTokens.token, refreshToken),
+          gt(schema.refreshTokens.expiresAt, new Date()),
+        ),
+      )
+      .limit(1);
+
+    if (!existing[0]) {
+      throw new UnauthorizedException('Invalid or expired refresh token.');
+    }
+
+    const { id, userId, email } = existing[0];
+
+    await this.db
+      .delete(schema.refreshTokens)
+      .where(eq(schema.refreshTokens.id, id));
+
+    const newAccessToken = this.generateAccessToken({ sub: userId, email });
+    const newRefreshToken = this.generateRefreshToken();
+    await this.saveRefreshToken(userId, newRefreshToken);
+
+    return {
+      message: 'Token refreshed successfully.',
+      data: {
+        accessToken: newAccessToken,
+        refreshToken: newRefreshToken,
+      },
+    };
+  }
+
+  async logout(refreshToken: string) {
+    await this.db
+      .delete(schema.refreshTokens)
+      .where(eq(schema.refreshTokens.token, refreshToken));
+
+    return { message: 'Logged out successfully.' };
+  }
+
+  async cleanupExpiredTokens(): Promise<number> {
+    const deleted = await this.db
+      .delete(schema.refreshTokens)
+      .where(lt(schema.refreshTokens.expiresAt, new Date()))
+      .returning({ id: schema.refreshTokens.id });
+
+    return deleted.length;
+  }
+
+  async login(email: string, password: string, ipAddress?: string | null) {
+    const users = await this.db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email))
+      .limit(1);
+
+    const user = users[0];
+
+    // → response sama untuk keduanya (security best practice ?)
+    if (!user || !user.password) {
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+
+    if (!isMatch) {
+      // ← Log failed login attempt juga — penting untuk detect brute force ?
+      await this.auditService.log({
+        appId: null,
+        userId: user.id,
+        action: AUDIT_ACTIONS.USER_LOGIN,
+        entity: 'users',
+        entityId: user.id,
+        before: null,
+        after: { success: false, reason: 'invalid_password' },
+        ipAddress: ipAddress ?? null,
+      });
+      throw new UnauthorizedException('Invalid credentials.');
+    }
+
+    const accessToken = this.generateAccessToken({
+      sub: user.id,
+      email: user.email,
+      name: user.name,
+    });
+    const refreshToken = this.generateRefreshToken();
+    await this.saveRefreshToken(user.id, refreshToken);
+
+    await this.auditService.log({
+      appId: null,
+      userId: user.id,
+      action: AUDIT_ACTIONS.USER_LOGIN,
+      entity: 'users',
+      entityId: user.id,
+      before: null,
+      after: { success: true },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return {
+      message: 'Login successful.',
+      data: { accessToken, refreshToken },
+    };
+  }
+
+  async loginWithGoogle(idToken: string, ipAddress?: string | null) {
+    let payload: TokenPayload | undefined;
+
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken,
+        audience: this.config.get<string>('GOOGLE_CLIENT_ID'),
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException('Invalid Google token.');
+    }
+
+    if (!payload?.email || !payload.sub) {
+      throw new UnauthorizedException('Invalid Google token payload.');
+    }
+
+    if (!payload.email_verified) {
+      throw new UnauthorizedException('Google email is not verified.');
+    }
+
+    const googleSub = payload.sub;
+    const email = payload.email;
+
+    const linkedAccount = await this.db
+      .select({ userId: schema.accounts.userId })
+      .from(schema.accounts)
+      .where(
+        and(
+          eq(schema.accounts.provider, 'google'),
+          eq(schema.accounts.providerAccountId, googleSub),
+        ),
+      )
+      .limit(1);
+
+    let userId: string;
+    let userName: string | null = null;
+
+    if (linkedAccount[0]) {
+      userId = linkedAccount[0].userId;
+      const existing = await this.db
+        .select({ name: schema.users.name })
+        .from(schema.users)
+        .where(eq(schema.users.id, userId))
+        .limit(1);
+      userName = existing[0]?.name ?? null;
+    } else {
+      const existingUser = await this.db
+        .select({ id: schema.users.id, name: schema.users.name })
+        .from(schema.users)
+        .where(eq(schema.users.email, email))
+        .limit(1);
+
+      if (existingUser[0]) {
+        userId = existingUser[0].id;
+        userName = existingUser[0].name;
+      } else {
+        const newUser = await this.db
+          .insert(schema.users)
+          .values({
+            email,
+            name: payload.name ?? null,
+            image: payload.picture ?? null,
+            emailVerified: new Date(),
+          })
+          .returning({ id: schema.users.id, name: schema.users.name });
+
+        userId = newUser[0].id;
+        userName = newUser[0].name;
+      }
+
+      await this.db.insert(schema.accounts).values({
+        userId,
+        type: 'oidc',
+        provider: 'google',
+        providerAccountId: googleSub,
+      });
+    }
+
+    const pendingInvites = await this.db
+      .select()
+      .from(schema.appInvites)
+      .where(eq(schema.appInvites.email, email));
+
+    for (const invite of pendingInvites) {
+      await this.db.insert(schema.userApps).values({
+        userId,
+        appId: invite.appId,
+        role: invite.role,
+        status: 'ACTIVE',
+      });
+      await this.db
+        .delete(schema.appInvites)
+        .where(eq(schema.appInvites.id, invite.id));
+
+      await this.db.insert(schema.teamMembers).values({
+        appId: invite.appId,
+        name: payload.name ?? email,
+        userId,
+      });
+
+      await this.auditService.log({
+        appId: invite.appId,
+        userId,
+        action: AUDIT_ACTIONS.APPROVE_MEMBER,
+        entity: 'user_apps',
+        entityId: userId,
+        before: null,
+        after: { role: invite.role, source: 'auto_accept_on_login' },
+        ipAddress: ipAddress ?? null,
+      });
+    }
+
+    const accessToken = this.generateAccessToken({
+      sub: userId,
+      email,
+      name: userName,
+    });
+    const refreshToken = this.generateRefreshToken();
+    await this.saveRefreshToken(userId, refreshToken);
+
+    await this.auditService.log({
+      appId: null,
+      userId,
+      action: AUDIT_ACTIONS.USER_LOGIN,
+      entity: 'users',
+      entityId: userId,
+      before: null,
+      after: { success: true, method: 'google' },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return {
+      message: 'Login successful.',
+      data: { accessToken, refreshToken },
+    };
+  }
+
+  async getMembership(appId: string, userId: string) {
+    const rows = await this.db
+      .select({ role: schema.userApps.role })
+      .from(schema.userApps)
+      .where(
+        and(
+          eq(schema.userApps.userId, userId),
+          eq(schema.userApps.appId, appId),
+          eq(schema.userApps.status, JOIN_STATUS.ACTIVE),
+        ),
+      )
+      .limit(1);
+
+    return { isMember: !!rows[0], role: rows[0]?.role ?? null };
+  }
+}';
+
+- '// cotebek/src/auth/jwt.strategy.ts
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PassportStrategy } from '@nestjs/passport';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+
+@Injectable()
+export class JwtStrategy extends PassportStrategy(Strategy) {
+  constructor(private config: ConfigService) {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ignoreExpiration: false,
+      secretOrKey: config.getOrThrow<string>('JWT_SECRET'),
+    });
+  }
+
+  async validate(payload: any) {
+    return {
+      id: payload.sub,
+      email: payload.email,
+      role: payload.role,
+    };
+  }
+}';
+
+- '// cotebek/src/auth/jwt-auth.guard.ts
+import { Injectable } from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {}';
+
+- '// cotebek/src/auth/token-cleanup.service.ts
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { AuthService } from './auth.service';
+
+@Injectable()
+export class TokenCleanupService {
+  private readonly logger = new Logger(TokenCleanupService.name);
+
+  constructor(private authService: AuthService) {}
+
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  async handleCleanup() {
+    this.logger.log('Running expired refresh token cleanup...');
+    try {
+      const deleted = await this.authService.cleanupExpiredTokens();
+      this.logger.log(`Cleanup done. ${deleted} expired token(s) removed.`);
+    } catch (error) {
+      this.logger.error(
+        'Token cleanup failed',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+}';
+
+- '// cotebek/src/auth/auth.module.ts
+import { Module } from '@nestjs/common';
+import { PassportModule } from '@nestjs/passport';
+import { JwtModule } from '@nestjs/jwt';
+import { JwtStrategy } from './jwt.strategy';
+import { ApiKeyGuard } from './api-key/api-key.guard';
+import { DualAuthGuard } from './dual-auth/dual-auth.guard';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { TokenCleanupService } from './token-cleanup.service';
+import { AuditModule } from 'src/common/audit.module';
+import { RolesGuard } from 'src/common/guards/roles.guard';
+
+@Module({
+  imports: [
+    PassportModule,
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.get<string>('JWT_SECRET'),
+        signOptions: { expiresIn: '15m' },
+      }),
+    }),
+    AuditModule,
+  ],
+  controllers: [AuthController],
+  providers: [
+    JwtStrategy,
+    ApiKeyGuard,
+    DualAuthGuard,
+    AuthService,
+    TokenCleanupService,
+    RolesGuard,
+  ],
+  exports: [JwtModule, ApiKeyGuard, DualAuthGuard, AuthService, RolesGuard],
+})
+export class AuthModule {}';
+
+# apps
+- '// cotebek/src/apps/dto/create-app.dto.ts
+import { IsString, MaxLength, MinLength } from "class-validator";
+
+export class CreateAppDto {
+  @IsString()
+  @MinLength(3)
+  @MaxLength(100)
+  name: string;
+}';
+
+- '// cotebek/src/apps/dto/invite-member.dto.ts
+import { IsEmail, IsOptional, IsIn } from 'class-validator';
+
+export class InviteMemberDto {
+  @IsEmail()
+  email: string;
+
+  @IsOptional()
+  @IsIn(['STAFF', 'ADMIN', 'DEV'])
+  role?: 'STAFF' | 'ADMIN' | 'DEV';
+}';
+
+- '// cotebek/src/apps/dto/join-app.dto.ts
+import { IsString, Matches } from 'class-validator';
+
+export class JoinAppDto {
+  @IsString()
+  @Matches(/^app_[a-f0-9]{32}$/, {
+    message: 'Invalid API Key format.',
+  })
+  apiKey: string;
+}';
+
+- '// cotebek/src/apps/apps.controller.ts
+import { Controller, Get, Post, Body, UseGuards, Req, Param, Put, Delete, Query } from '@nestjs/common';
+import { AppsService } from './apps.service';
+import { CreateAppDto } from './dto/create-app.dto';
+import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
+import { PaginationDto } from 'src/common/dto/pagination.dto';
+import { JoinAppDto } from './dto/join-app.dto';
+import { Throttle } from '@nestjs/throttler';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { APP_ROLES } from 'src/common/constants/enums.constant';
+import { Roles } from 'src/common/decorators/roles.decorator';
+import { InviteMemberDto } from './dto/invite-member.dto';
+import { DualAuthGuard } from 'src/auth/dual-auth/dual-auth.guard';
+
+@ApiTags('Apps')
+@ApiBearerAuth('JWT')
+@Controller('apps')
+export class AppsController {
+  constructor(private readonly appsService: AppsService) {}
+
+  @Post()
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Create a new app (caller becomes Owner)' })
+  @ApiResponse({ status: 201, description: 'App created successfully.' })
+  create(@Req() req: any, @Body() dto: CreateAppDto) {
+    return this.appsService.createAppWithOwner(req.user.id, dto, req.ip);
+  }
+
+  @Throttle({ strict: { ttl: 60_000, limit: 5 } })
+  @Post('join')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({ summary: 'Request to join an existing app via API Key' })
+  @ApiResponse({ status: 201, description: 'Join request sent.' })
+  @ApiResponse({ status: 400, description: 'Already registered in this app.' })
+  joinApp(@Req() req: any, @Body() dto: JoinAppDto) {
+    return this.appsService.requestJoinApp(req.user.id, dto.apiKey, req.ip);
+  }
+
+  @Get(':appId/members')
+  @UseGuards(JwtAuthGuard)
+  @Roles(APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Get member list of an app (Owner/Admin only)' })
+  @ApiResponse({ status: 200, description: 'Member list retrieved.' })
+  @ApiResponse({ status: 403, description: 'Forbidden.' })
+  getMembers(
+    @Req() req: any,
+    @Param('appId') appId: string,
+    @Query() pagination: PaginationDto,
+  ) {
+    return this.appsService.getAppMembers(req.user.id, appId, pagination);
+  }
+
+  @Put(':appId/members/:targetUserId/approve')
+  @UseGuards(JwtAuthGuard)
+  @Roles(APP_ROLES.OWNER)
+  @ApiOperation({ summary: 'Approve a pending member (Owner only)' })
+  @ApiResponse({ status: 200, description: 'Member approved.' })
+  @ApiResponse({ status: 403, description: 'Forbidden.' })
+  @ApiResponse({ status: 404, description: 'Member not found or not PENDING.' })
+  approveMember(
+    @Req() req: any,
+    @Param('appId') appId: string,
+    @Param('targetUserId') targetUserId: string,
+  ) {
+    return this.appsService.approveMember(
+      req.user.id,
+      appId,
+      targetUserId,
+      req.ip,
+    );
+  }
+
+  @Delete(':appId/members/:targetUserId')
+  @UseGuards(JwtAuthGuard)
+  @Roles(APP_ROLES.OWNER)
+  @ApiOperation({ summary: 'Remove a member from app (Owner only)' })
+  @ApiResponse({ status: 200, description: 'Member removed.' })
+  @ApiResponse({ status: 403, description: 'Forbidden.' })
+  removeMember(
+    @Req() req: any,
+    @Param('appId') appId: string,
+    @Param('targetUserId') targetUserId: string,
+  ) {
+    return this.appsService.removeMember(
+      req.user.id,
+      appId,
+      targetUserId,
+      req.ip,
+    );
+  }
+
+  @Post(':appId/invite')
+  @UseGuards(JwtAuthGuard)
+  @Roles(APP_ROLES.OWNER)
+  @ApiOperation({ summary: 'Invite a member by email (Owner only)' })
+  inviteMember(
+    @Req() req: any,
+    @Param('appId') appId: string,
+    @Body() dto: InviteMemberDto,
+  ) {
+    return this.appsService.inviteMember(
+      req.user.id,
+      appId,
+      dto.email,
+      dto.role,
+      req.ip,
+    );
+  }
+
+  @Get(':appId/invites')
+  @UseGuards(JwtAuthGuard)
+  @Roles(APP_ROLES.OWNER)
+  @ApiOperation({ summary: 'Get pending email invites (Owner only)' })
+  getPendingInvites(@Req() req: any, @Param('appId') appId: string) {
+    return this.appsService.getPendingInvites(req.user.id, appId);
+  }
+
+  @Get('me')
+  @UseGuards(DualAuthGuard)
+  @ApiOperation({ summary: 'Get the app tied to the currently active API key' })
+  getCurrentApp(@Req() req: any) {
+    return this.appsService.getCurrentApp(req.appInfo.id);
+  }
+
+  @Post('self-serve')
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: 'Self-serve app creation, limited to 1 per user account',
+  })
+  @ApiResponse({ status: 201, description: 'App created successfully.' })
+  @ApiResponse({ status: 409, description: 'User already owns an app.' })
+  selfServeCreate(@Req() req: any, @Body() dto: CreateAppDto) {
+    return this.appsService.selfServeCreateApp(req.user.id, dto, req.ip);
+  }
+}';
+
+- '// cotebek/src/apps/apps.service.ts
+import { Inject, Injectable, NotFoundException, UnauthorizedException, BadRequestException, ConflictException } from '@nestjs/common';
+import { CreateAppDto } from './dto/create-app.dto';
+import { DRIZZLE } from '../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../database/schema';
+import * as crypto from 'crypto';
+import { eq, and, count } from 'drizzle-orm';
+import { APP_ROLES, AUDIT_ACTIONS, JOIN_STATUS } from 'src/common/constants/enums.constant';
+import { AuditService } from 'src/common/services/audit.service';
+import { paginate } from 'src/common/utils/paginate.util';
+import { PaginationDto } from 'src/common/dto/pagination.dto';
+
+@Injectable()
+export class AppsService {
+  constructor(
+    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+    private auditService: AuditService,
+  ) {}
+
+  async createAppWithOwner(
+    userId: string,
+    dto: CreateAppDto,
+    ipAddress?: string | null,
+  ) {
+    const generatedApiKey = 'app_' + crypto.randomBytes(16).toString('hex');
+
+    const result = await this.db.transaction(async (tx) => {
+      const newApp = await tx
+        .insert(schema.apps)
+        .values({
+          name: dto.name,
+          apiKey: generatedApiKey,
+        })
+        .returning();
+
+      const appId = newApp[0].id;
+
+      await tx.insert(schema.userApps).values({
+        userId: userId,
+        appId: appId,
+        role: APP_ROLES.OWNER,
+        status: JOIN_STATUS.ACTIVE,
+      });
+
+      await tx.insert(schema.appSettings).values([
+        { appId, key: 'order_prefix', value: 'ORD' },
+        { appId, key: 'tx_prefix', value: 'TRX' },
+        { appId, key: 'business_name', value: dto.name },
+      ]);
+
+      return newApp[0];
+    });
+
+    await this.auditService.log({
+      appId: result.id,
+      userId,
+      action: AUDIT_ACTIONS.CREATE_APP,
+      entity: 'apps',
+      entityId: result.id,
+      after: { name: dto.name },
+      ipAddress: ipAddress ?? null,
+    });
+    return {
+      message: 'App successfully created. You are the Owner!',
+      data: result,
+    };
+  }
+
+  async requestJoinApp(
+    userId: string,
+    apiKey: string,
+    ipAddress?: string | null,
+  ) {
+    const targetApp = await this.db
+      .select()
+      .from(schema.apps)
+      .where(eq(schema.apps.apiKey, apiKey))
+      .limit(1);
+
+    if (!targetApp[0]) throw new NotFoundException('Invalid app API Key.');
+    const appId = targetApp[0].id;
+
+    const existing = await this.db
+      .select()
+      .from(schema.userApps)
+      .where(
+        and(
+          eq(schema.userApps.userId, userId),
+          eq(schema.userApps.appId, appId),
+        ),
+      )
+      .limit(1);
+
+    if (existing[0])
+      throw new BadRequestException(
+        'You are already registered in this app with status: ' +
+          existing[0].status,
+      );
+
+    await this.db.insert(schema.userApps).values({
+      userId: userId,
+      appId: appId,
+      role: APP_ROLES.STAFF,
+      status: JOIN_STATUS.PENDING,
+    });
+
+    await this.auditService.log({
+      appId: targetApp[0].id,
+      userId,
+      action: AUDIT_ACTIONS.REQUEST_JOIN,
+      entity: 'userApps',
+      ipAddress: ipAddress ?? null,
+    });
+    return { message: 'Join request sent! Waiting for Owner approval.' };
+  }
+
+  async getAppMembers(
+    ownerId: string,
+    appId: string,
+    pagination: PaginationDto,
+  ) {
+    await this.verifyOwner(ownerId, appId);
+
+    const { page = 1, limit = 20, offset } = pagination;
+
+    const [members, [{ total }]] = await Promise.all([
+      this.db
+        .select({
+          userId: schema.users.id,
+          name: schema.users.name,
+          email: schema.users.email,
+          role: schema.userApps.role,
+          status: schema.userApps.status,
+        })
+        .from(schema.userApps)
+        .innerJoin(schema.users, eq(schema.userApps.userId, schema.users.id))
+        .where(eq(schema.userApps.appId, appId))
+        .limit(limit)
+        .offset(offset),
+
+      this.db
+        .select({ total: count() })
+        .from(schema.userApps)
+        .where(eq(schema.userApps.appId, appId)),
+    ]);
+
+    return {
+      message: 'Member list successfully retrieved.',
+      ...paginate(members, Number(total), page, limit),
+    };
+  }
+
+  async approveMember(
+    ownerId: string,
+    appId: string,
+    targetUserId: string,
+    ipAddress?: string | null,
+  ) {
+    await this.verifyOwner(ownerId, appId);
+
+    const updated = await this.db
+      .update(schema.userApps)
+      .set({ status: JOIN_STATUS.ACTIVE })
+      .where(
+        and(
+          eq(schema.userApps.appId, appId),
+          eq(schema.userApps.userId, targetUserId),
+          eq(schema.userApps.status, JOIN_STATUS.PENDING),
+        ),
+      )
+      .returning();
+
+    if (!updated[0])
+      throw new NotFoundException('Member not found or status is not PENDING.');
+
+    await this.auditService.log({
+      appId,
+      userId: ownerId,
+      action: AUDIT_ACTIONS.APPROVE_MEMBER,
+      entity: 'userApps',
+      entityId: targetUserId,
+      after: { status: JOIN_STATUS.ACTIVE },
+      ipAddress: ipAddress ?? null,
+    });
+    return { message: 'Member successfully approved.' };
+  }
+
+  async removeMember(
+    ownerId: string,
+    appId: string,
+    targetUserId: string,
+    ipAddress?: string | null,
+  ) {
+    await this.verifyOwner(ownerId, appId);
+
+    if (ownerId === targetUserId) {
+      throw new BadRequestException(
+        'Owner cannot remove themselves from the app.',
+      );
+    }
+
+    const deleted = await this.db
+      .update(schema.userApps)
+      .set({ status: JOIN_STATUS.REJECTED })
+      .where(
+        and(
+          eq(schema.userApps.appId, appId),
+          eq(schema.userApps.userId, targetUserId),
+        ),
+      )
+      .returning();
+
+    if (!deleted[0])
+      throw new NotFoundException('Member not found in this app.');
+
+    await this.auditService.log({
+      appId,
+      userId: ownerId,
+      action: AUDIT_ACTIONS.REMOVE_MEMBER,
+      entity: 'userApps',
+      entityId: targetUserId,
+      after: { status: JOIN_STATUS.REJECTED },
+      ipAddress: ipAddress ?? null,
+    });
+    return { message: 'Member successfully removed.' };
+  }
+
+  private async verifyOwner(userId: string, appId: string) {
+    const isOwner = await this.db
+      .select()
+      .from(schema.userApps)
+      .where(
+        and(
+          eq(schema.userApps.userId, userId),
+          eq(schema.userApps.appId, appId),
+          eq(schema.userApps.role, APP_ROLES.OWNER),
+        ),
+      )
+      .limit(1);
+
+    if (!isOwner[0])
+      throw new UnauthorizedException(
+        'Access denied. You are not the Owner of this app.',
+      );
+  }
+
+  async inviteMember(
+    ownerId: string,
+    appId: string,
+    email: string,
+    role: 'STAFF' | 'ADMIN' | 'DEV' = 'STAFF',
+    ipAddress?: string | null,
+  ) {
+    await this.verifyOwner(ownerId, appId);
+
+    const existingUser = await this.db
+      .select({ id: schema.users.id, name: schema.users.name })
+      .from(schema.users)
+      .where(eq(schema.users.email, email))
+      .limit(1);
+
+    if (existingUser[0]) {
+      const existingMembership = await this.db
+        .select()
+        .from(schema.userApps)
+        .where(
+          and(
+            eq(schema.userApps.userId, existingUser[0].id),
+            eq(schema.userApps.appId, appId),
+          ),
+        )
+        .limit(1);
+
+      if (existingMembership[0]) {
+        throw new BadRequestException('User is already a member of this app.');
+      }
+
+      await this.db.insert(schema.userApps).values({
+        userId: existingUser[0].id,
+        appId,
+        role,
+        status: JOIN_STATUS.ACTIVE,
+      });
+
+      await this.db.insert(schema.teamMembers).values({
+        appId,
+        name: existingUser[0].name ?? email,
+        userId: existingUser[0].id,
+      });
+
+      await this.auditService.log({
+        appId,
+        userId: ownerId,
+        action: AUDIT_ACTIONS.INVITE_MEMBER,
+        entity: 'userApps',
+        entityId: existingUser[0].id,
+        after: { role, status: 'ACTIVE', method: 'direct' },
+        ipAddress: ipAddress ?? null,
+      });
+
+      return { message: 'User already has an account, added directly.' };
+    }
+
+    try {
+      await this.db.insert(schema.appInvites).values({
+        appId,
+        email,
+        role,
+        invitedBy: ownerId,
+      });
+    } catch (err: any) {
+      if (err.code === '23505') {
+        throw new ConflictException('This email has already been invited.');
+      }
+      throw err;
+    }
+
+    await this.auditService.log({
+      appId,
+      userId: ownerId,
+      action: AUDIT_ACTIONS.INVITE_MEMBER,
+      entity: 'appInvites',
+      after: { email, role, method: 'pending_email' },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return {
+      message: 'Invite sent. Waiting for them to log in with this email.',
+    };
+  }
+
+  async getPendingInvites(ownerId: string, appId: string) {
+    await this.verifyOwner(ownerId, appId);
+
+    const invites = await this.db
+      .select()
+      .from(schema.appInvites)
+      .where(eq(schema.appInvites.appId, appId));
+
+    return { message: 'Pending invites retrieved.', data: invites };
+  }
+
+  async getCurrentApp(appId: string) {
+    const app = await this.db
+      .select({ id: schema.apps.id, name: schema.apps.name })
+      .from(schema.apps)
+      .where(eq(schema.apps.id, appId))
+      .limit(1);
+
+    if (!app[0]) throw new NotFoundException('App not found.');
+
+    return { message: 'Current app retrieved.', data: app[0] };
+  }
+
+  async selfServeCreateApp(
+    userId: string,
+    dto: CreateAppDto,
+    ipAddress?: string | null,
+  ) {
+    const existingOwnership = await this.db
+      .select({ id: schema.userApps.id })
+      .from(schema.userApps)
+      .where(
+        and(
+          eq(schema.userApps.userId, userId),
+          eq(schema.userApps.role, APP_ROLES.OWNER),
+          eq(schema.userApps.status, JOIN_STATUS.ACTIVE),
+        ),
+      )
+      .limit(1);
+
+    if (existingOwnership[0]) {
+      throw new ConflictException(
+        'You already own an app. Contact admin for additional apps.',
+      );
+    }
+
+    return this.createAppWithOwner(userId, dto, ipAddress);
+  }
+}';
+
+- '// cotebek/src/apps/apps.module.ts
+import { Module } from '@nestjs/common';
+import { AppsService } from './apps.service';
+import { AppsController } from './apps.controller';
+import { AuthModule } from 'src/auth/auth.module';
+import { AuditModule } from 'src/common/audit.module';
+
+@Module({
+  imports: [AuthModule, AuditModule],
+  controllers: [AppsController],
+  providers: [AppsService],
+})
+export class AppsModule {}';
+
+# ord
+- '// cotebek/src/orders/dto/create-order.dto.ts
+import { IsString, IsNumber, IsOptional, IsArray, ValidateNested, Min, MaxLength, IsUUID, IsDateString, IsNotEmpty, IsIn } from 'class-validator';
+import { Type } from 'class-transformer';
+
+class OrderItemDto {
+  @IsOptional()
+  @IsString()
+  itemId?: string;
+
+  @IsString()
+  @MaxLength(255)
+  itemName: string;
+
+  @IsNumber()
+  @Min(0)
+  qty: number;
+
+  @IsNumber()
+  @Min(0)
+  price: number;
+
+  @IsNumber()
+  @Min(0)
+  cogs: number;
+
+  @IsNumber()
+  @Min(0)
+  subtotal: number;
+
+  @IsOptional()
+  metadata?: any;
+}
+
+export class CreateOrderDto {
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @IsNumber()
+  @Min(0)
+  totalAmount: number;
+
+  @IsNumber()
+  @Min(0)
+  totalCogs: number;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  paymentMethod: string;
+
+  @IsOptional()
+  @IsDateString()
+  dueDate?: string;
+
+  @IsOptional()
+  metadata?: any;
+
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => OrderItemDto)
+  items: OrderItemDto[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  promoCode?: string;
+
+  @IsOptional()
+  @IsIn(['PAID', 'UNPAID'])
+  paymentStatus?: 'PAID' | 'UNPAID';
+
+  @IsOptional()
+  @IsUUID()
+  teamMemberId?: string;
+
+  @IsOptional()
+  @IsDateString()
+  orderDate?: string;
+
+  @IsOptional()
+  @IsIn(['RECEIVED', 'IN_PROCESS', 'READY', 'DONE', 'CANCELLED'])
+  status?: 'RECEIVED' | 'IN_PROCESS' | 'READY' | 'DONE' | 'CANCELLED';
+
+  @IsOptional()
+  @IsDateString()
+  paidAt?: string;
+}';
+
+- '// cotebek/src/orders/dto/mark-paid.dto.ts
+import { IsOptional, IsString, MaxLength } from 'class-validator';
+
+export class MarkPaidDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  paymentMethod?: string;
+}';
+
+- '// cotebek/src/orders/dto/query-order.dto.ts
+import { IsOptional, IsEnum, IsString, IsDateString } from 'class-validator';
+import { PaginationDto } from '../../common/dto/pagination.dto';
+import { OrderStatus } from 'src/common/constants/enums.constant';
+
+export class QueryOrderDto extends PaginationDto {
+  @IsOptional()
+  @IsEnum(OrderStatus)
+  status?: OrderStatus;
+
+  @IsOptional()
+  @IsEnum(['PAID', 'UNPAID'])
+  paymentStatus?: 'PAID' | 'UNPAID';
+
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+
+  @IsOptional()
+  @IsString()
+  customerId?: string;
+}';
+
+- '// cotebek/src/orders/dto/update-order-status.dto.ts
+import { IsEnum } from 'class-validator';
+import { OrderStatus } from 'src/common/constants/enums.constant';
+
+export class UpdateOrderStatusDto {
+  @IsEnum(OrderStatus, {
+    message:
+      'Status must be one of: RECEIVED, IN_PROCESS, READY, DONE, CANCELLED.',
+  })
+  status: OrderStatus;
+}';
+
+- '// cotebek/src/orders/orders.controller.ts
+import { Controller, Post, Body, UseGuards, Req, Query, Get, Param, Patch } from '@nestjs/common';
+import { OrdersService } from './orders.service';
+import { CreateOrderDto } from './dto/create-order.dto';
+import { DualAuthGuard } from 'src/auth/dual-auth/dual-auth.guard';
+import { QueryOrderDto } from './dto/query-order.dto';
+import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { Roles } from 'src/common/decorators/roles.decorator';
+import { ApiBearerAuth, ApiResponse, ApiSecurity, ApiTags, ApiOperation } from '@nestjs/swagger';
+import { APP_ROLES } from 'src/common/constants/enums.constant';
+import { Public } from 'src/common/decorators/public.decorator';
+import { SkipThrottle } from '@nestjs/throttler';
+import { MarkPaidDto } from './dto/mark-paid.dto';
+import { RolesGuard } from 'src/common/guards/roles.guard';
+
+@ApiTags('Orders')
+@ApiSecurity('ApiKey')
+@ApiBearerAuth('JWT')
+@Controller('orders')
+@SkipThrottle({ strict: true })
+@UseGuards(DualAuthGuard, RolesGuard)
+export class OrdersController {
+  constructor(private readonly ordersService: OrdersService) {}
+
+  @Post()
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Create a new order' })
+  @ApiResponse({ status: 201, description: 'Order created.' })
+  create(@Req() request: any, @Body() createOrderDto: CreateOrderDto) {
+    const appId = request.appInfo.id;
+    const handledBy = request.user?.id ?? null;
+    const ipAddress = request.ip ?? null;
+
+    return this.ordersService.create(
+      appId,
+      createOrderDto,
+      handledBy,
+      ipAddress,
+    );
+  }
+
+  @Get()
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Get all orders with filters' })
+  @ApiResponse({ status: 200, description: 'Order list retrieved.' })
+  findAll(@Req() req: any, @Query() query: QueryOrderDto) {
+    return this.ordersService.findAll(req.appInfo.id, query);
+  }
+
+  @Get('active')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Get all non-DONE orders sorted by due date' })
+  @ApiResponse({ status: 200, description: 'Active orders retrieved.' })
+  getActiveOrders(@Req() req: any) {
+    return this.ordersService.getActiveOrders(req.appInfo.id);
+  }
+
+  @Get('track/:orderNumber')
+  @Public()
+  @ApiOperation({
+    summary: 'Public order tracking by order number (no auth required)',
+  })
+  @ApiResponse({ status: 200, description: 'Order tracking info retrieved.' })
+  @ApiResponse({ status: 404, description: 'Order not found.' })
+  trackOrder(@Param('orderNumber') orderNumber: string) {
+    return this.ordersService.trackOrder(orderNumber);
+  }
+
+  @Get('track-token/:trackingToken')
+  @Public()
+  @ApiOperation({
+    summary: 'Public order tracking by tracking token (no auth required)',
+  })
+  @ApiResponse({ status: 200, description: 'Order tracking info retrieved.' })
+  @ApiResponse({ status: 404, description: 'Tracking token not found.' })
+  trackOrderByToken(@Param('trackingToken') trackingToken: string) {
+    return this.ordersService.trackOrderByToken(trackingToken);
+  }
+
+  @Get(':id/receipt')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Get receipt data for an order (ready to render)' })
+  @ApiResponse({ status: 200, description: 'Receipt data retrieved.' })
+  @ApiResponse({ status: 404, description: 'Order not found.' })
+  getReceiptData(@Req() req: any, @Param('id') id: string) {
+    return this.ordersService.getReceiptData(req.appInfo.id, id);
+  }
+
+  @Get(':id')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Get order detail with items' })
+  @ApiResponse({ status: 200, description: 'Order detail retrieved.' })
+  @ApiResponse({ status: 404, description: 'Order not found.' })
+  findOne(@Req() req: any, @Param('id') id: string) {
+    return this.ordersService.findOne(req.appInfo.id, id);
+  }
+
+  @Patch(':id/status')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Update order status (state machine enforced)' })
+  @ApiResponse({ status: 200, description: 'Status updated.' })
+  @ApiResponse({ status: 400, description: 'Invalid status transition.' })
+  @ApiResponse({ status: 403, description: 'Forbidden.' })
+  updateStatus(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: UpdateOrderStatusDto,
+  ) {
+    return this.ordersService.updateStatus(
+      req.appInfo.id,
+      id,
+      dto,
+      req.user?.id,
+      req.ip,
+    );
+  }
+
+  @Patch(':id/pay')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Mark an unpaid order as paid' })
+  markAsPaid(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: MarkPaidDto,
+  ) {
+    return this.ordersService.markAsPaid(
+      req.appInfo.id,
+      id,
+      dto.paymentMethod,
+      req.user?.id,
+      req.ip,
+    );
+  }
+}';
+
+- '// cotebek/src/orders/orders.service.ts
+import { BadRequestException, ForbiddenException, HttpException, Inject, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
+import { CreateOrderDto } from './dto/create-order.dto';
+import { DRIZZLE } from '../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../database/schema';
+import { AuditService } from 'src/common/services/audit.service';
+import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
+import { QueryOrderDto } from './dto/query-order.dto';
+import { eq, gte, lte, and, desc, count, sql, ne } from 'drizzle-orm';
+import { paginate } from 'src/common/utils/paginate.util';
+import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { PromosService } from 'src/promos/promos.service';
+import { generateDocNumber } from 'src/common/utils/doc-number.util';
+import { TransactionsService } from 'src/transactions/transactions.service';
+import { TrackingWordsService } from 'src/common/services/tracking-words.service';
+import { generateTrackingToken } from 'src/common/utils/tracking-token.util';
+import { AppSettingsService } from 'src/app-settings/app-settings.service';
+
+const ORDER_FLOW_PHASES = ['IN_PROCESS', 'READY'];
+
+function buildAllowedTransitions(
+  enabledPhases: string[],
+): Record<string, string[]> {
+  const flow = [
+    'RECEIVED',
+    ...ORDER_FLOW_PHASES.filter((p) => enabledPhases.includes(p)),
+    'DONE',
+  ];
+  const transitions: Record<string, string[]> = { DONE: [], CANCELLED: [] };
+  flow.forEach((status, i) => {
+    if (status === 'DONE') return;
+    transitions[status] = [flow[i + 1], 'CANCELLED'];
+  });
+  return transitions;
+}
+
+@Injectable()
+export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+  constructor(
+    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+    private auditService: AuditService,
+    private promosService: PromosService,
+    private transactionsService: TransactionsService,
+    private trackingWordsService: TrackingWordsService,
+    private appSettingsService: AppSettingsService,
+  ) {}
+
+  async create(
+    appId: string,
+    dto: CreateOrderDto,
+    handledBy?: string | null,
+    ipAddress?: string | null,
+  ) {
+    try {
+      let callerRole: string | undefined;
+      if (handledBy) {
+        const roleRow = await this.db
+          .select({ role: schema.userApps.role })
+          .from(schema.userApps)
+          .where(
+            and(
+              eq(schema.userApps.userId, handledBy),
+              eq(schema.userApps.appId, appId),
+            ),
+          )
+          .limit(1);
+        callerRole = roleRow[0]?.role;
+      }
+
+      const isBackdating = !!(
+        dto.orderDate ||
+        dto.paidAt ||
+        (dto.status && dto.status !== 'RECEIVED')
+      );
+      if (isBackdating && callerRole !== 'ADMIN' && callerRole !== 'OWNER') {
+        throw new ForbiddenException(
+          'Only Admin/Owner can backdate orders or set an initial status.',
+        );
+      }
+
+      let teamMemberId: string | null = null;
+      if (dto.teamMemberId) {
+        const member = await this.db
+          .select()
+          .from(schema.teamMembers)
+          .where(
+            and(
+              eq(schema.teamMembers.id, dto.teamMemberId),
+              eq(schema.teamMembers.appId, appId),
+            ),
+          )
+          .limit(1);
+
+        if (!member[0]) {
+          throw new BadRequestException('Team member not found.');
+        }
+
+        /* if (handledBy) {
+          const callerRole = await this.db
+            .select({ role: schema.userApps.role })
+            .from(schema.userApps)
+            .where(
+              and(
+                eq(schema.userApps.userId, handledBy),
+                eq(schema.userApps.appId, appId),
+              ),
+            )
+            .limit(1);
+
+          const role = callerRole[0]?.role;
+          const isSelf = member[0].userId === handledBy;
+          const isUnlinked = member[0].userId === null;
+
+          if (role === 'STAFF' && !isSelf && !isUnlinked) {
+            throw new ForbiddenException(
+              'Staff can only log entries under their own name or a team member without a linked account.',
+            );
+          }
+        } */
+
+        const isSelf = member[0].userId === handledBy;
+        const isUnlinked = member[0].userId === null;
+
+        if (callerRole === 'STAFF' && !isSelf && !isUnlinked) {
+          throw new ForbiddenException(
+            'Staff can only log entries under their own name or a team member without a linked account.',
+          );
+        }
+
+        teamMemberId = dto.teamMemberId;
+      }
+
+      const { order: result, orderNumber } = await this.db.transaction(
+        async (tx) => {
+          const orderNumber = await generateDocNumber(
+            tx,
+            appId,
+            'order',
+            dto.orderDate,
+          );
+          const trackingToken = await generateTrackingToken(
+            tx,
+            this.trackingWordsService,
+          );
+
+          const paymentStatus = dto.paymentStatus ?? 'UNPAID';
+
+          let promoId: string | null = null;
+          let discountAmount = 0;
+
+          if (dto.promoCode) {
+            const itemIds = dto.items
+              .map((i) => i.itemId)
+              .filter(Boolean) as string[];
+            const { promo, discountAmount: discount } =
+              await this.promosService.validateAndGetPromo(
+                appId,
+                dto.promoCode,
+                dto.totalAmount,
+                dto.customerId ?? null,
+                itemIds,
+                tx,
+              );
+            promoId = promo.id;
+            discountAmount = discount;
+          }
+
+          const finalAmount = dto.totalAmount - discountAmount;
+
+          const newOrder = await tx
+            .insert(schema.orders)
+            .values({
+              appId,
+              customerId: dto.customerId ?? null,
+              handledBy: handledBy ?? null,
+              teamMemberId,
+              orderNumber,
+              trackingToken,
+              totalAmount: dto.totalAmount.toString(),
+              totalCogs: dto.totalCogs.toString(),
+              status: dto.status ?? 'RECEIVED',
+              dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
+              metadata: dto.metadata,
+              promoId,
+              discountAmount: discountAmount.toString(),
+              finalAmount: finalAmount.toString(),
+              paymentMethod: dto.paymentMethod,
+              paymentStatus,
+              paidAt:
+                paymentStatus === 'PAID'
+                  ? dto.paidAt
+                    ? new Date(dto.paidAt)
+                    : dto.orderDate
+                      ? new Date(dto.orderDate)
+                      : new Date()
+                  : null,
+              createdAt: dto.orderDate ? new Date(dto.orderDate) : undefined,
+            })
+            .returning();
+
+          const orderId = newOrder[0].id;
+
+          const itemsToInsert = dto.items.map((item) => ({
+            orderId,
+            itemId: item.itemId ?? null,
+            itemName: item.itemName,
+            qty: item.qty.toString(),
+            price: item.price.toString(),
+            cogs: item.cogs.toString(),
+            subtotal: item.subtotal.toString(),
+            metadata: item.metadata,
+          }));
+
+          await tx.insert(schema.orderItems).values(itemsToInsert);
+
+          if (paymentStatus === 'PAID') {
+            await this.transactionsService.recordInternal(tx, {
+              appId,
+              type: 'IN',
+              category: 'SALES',
+              amount: finalAmount.toString(),
+              paymentMethod: dto.paymentMethod,
+              description: `Sales for ${orderNumber}`,
+              referenceId: orderId,
+              createdAt: dto.orderDate ? new Date(dto.orderDate) : undefined,
+            });
+          }
+
+          if (promoId) {
+            await tx.insert(schema.promoUsages).values({
+              appId,
+              promoId,
+              orderId,
+              customerId: dto.customerId ?? null,
+              discountAmount: discountAmount.toString(),
+            });
+
+            await tx
+              .update(schema.promos)
+              .set({ usageCount: sql`${schema.promos.usageCount} + 1` })
+              .where(eq(schema.promos.id, promoId));
+          }
+
+          return { order: newOrder[0], orderNumber };
+        },
+      );
+
+      await this.auditService.log({
+        appId,
+        userId: handledBy ?? null,
+        action: AUDIT_ACTIONS.CREATE_ORDER,
+        entity: 'orders',
+        entityId: result.id,
+        after: { orderNumber, totalAmount: dto.totalAmount },
+        ipAddress: ipAddress ?? null,
+      });
+
+      return { message: 'Order successfully recorded.', data: result };
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
+
+      this.logger.error(
+        'Order transaction failed, rollback executed',
+        error instanceof Error ? error.stack : String(error),
+        OrdersService.name,
+      );
+      throw new InternalServerErrorException('Failed to process order.');
+    }
+  }
+
+  async findAll(appId: string, query: QueryOrderDto) {
+    const {
+      page = 1,
+      limit = 20,
+      offset,
+      status,
+      paymentStatus,
+      startDate,
+      endDate,
+      customerId,
+    } = query;
+
+    const filters = [eq(schema.orders.appId, appId)];
+    if (status) filters.push(eq(schema.orders.status, status as any));
+    if (paymentStatus)
+      filters.push(eq(schema.orders.paymentStatus, paymentStatus));
+    if (customerId) filters.push(eq(schema.orders.customerId, customerId));
+    if (startDate)
+      filters.push(gte(schema.orders.createdAt, new Date(startDate)));
+    if (endDate) {
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      filters.push(lte(schema.orders.createdAt, end));
+    }
+
+    const [orders, [{ total }]] = await Promise.all([
+      this.db
+        .select({
+          id: schema.orders.id,
+          orderNumber: schema.orders.orderNumber,
+          totalAmount: schema.orders.totalAmount,
+          discountAmount: schema.orders.discountAmount,
+          finalAmount: schema.orders.finalAmount,
+          status: schema.orders.status,
+          dueDate: schema.orders.dueDate,
+          paymentMethod: schema.orders.paymentMethod,
+          paymentStatus: schema.orders.paymentStatus,
+          handledBy: schema.orders.handledBy,
+          customerId: schema.orders.customerId,
+          customerName: schema.customers.name,
+          customerPhone: schema.customers.phone,
+          createdAt: schema.orders.createdAt,
+        })
+        .from(schema.orders)
+        .leftJoin(
+          schema.customers,
+          eq(schema.orders.customerId, schema.customers.id),
+        )
+        .where(and(...filters))
+        .orderBy(desc(schema.orders.createdAt))
+        .limit(limit)
+        .offset(offset),
+
+      this.db
+        .select({ total: count() })
+        .from(schema.orders)
+        .where(and(...filters)),
+    ]);
+
+    const formatted = orders.map((o) => ({
+      ...o,
+      totalAmount: Number(o.totalAmount),
+      discountAmount: Number(o.discountAmount),
+      finalAmount: Number(o.finalAmount),
+    }));
+
+    return {
+      message: 'Order list successfully retrieved.',
+      ...paginate(formatted, Number(total), page, limit),
+    };
+  }
+
+  async findOne(appId: string, id: string) {
+    const order = await this.db
+      .select({
+        id: schema.orders.id,
+        orderNumber: schema.orders.orderNumber,
+        trackingToken: schema.orders.trackingToken,
+        status: schema.orders.status,
+        totalAmount: schema.orders.totalAmount,
+        totalCogs: schema.orders.totalCogs,
+        discountAmount: schema.orders.discountAmount,
+        finalAmount: schema.orders.finalAmount,
+        paymentMethod: schema.orders.paymentMethod,
+        paymentStatus: schema.orders.paymentStatus,
+        paidAt: schema.orders.paidAt,
+        dueDate: schema.orders.dueDate,
+        metadata: schema.orders.metadata,
+        createdAt: schema.orders.createdAt,
+        customerId: schema.orders.customerId,
+        customerName: schema.customers.name,
+        customerPhone: schema.customers.phone,
+        handledBy: schema.orders.handledBy,
+        handledByName: schema.users.name,
+        teamMemberId: schema.orders.teamMemberId,
+        teamMemberName: schema.teamMembers.name,
+        promoId: schema.orders.promoId,
+        promoName: schema.promos.name,
+        promoCode: schema.promos.code,
+      })
+      .from(schema.orders)
+      .leftJoin(
+        schema.customers,
+        eq(schema.orders.customerId, schema.customers.id),
+      )
+      .leftJoin(schema.users, eq(schema.orders.handledBy, schema.users.id))
+      .leftJoin(
+        schema.teamMembers,
+        eq(schema.orders.teamMemberId, schema.teamMembers.id),
+      )
+      .leftJoin(schema.promos, eq(schema.orders.promoId, schema.promos.id))
+      .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Order not found.');
+
+    const items = await this.db
+      .select()
+      .from(schema.orderItems)
+      .where(eq(schema.orderItems.orderId, id));
+
+    return {
+      message: 'Order detail successfully retrieved.',
+      data: {
+        ...order[0],
+        totalAmount: Number(order[0].totalAmount),
+        totalCogs: Number(order[0].totalCogs),
+        discountAmount: Number(order[0].discountAmount),
+        finalAmount: Number(order[0].finalAmount),
+        items: items.map((i) => ({
+          ...i,
+          qty: Number(i.qty),
+          price: Number(i.price),
+          cogs: Number(i.cogs),
+          subtotal: Number(i.subtotal),
+        })),
+      },
+    };
+  }
+
+  async markAsPaid(
+    appId: string,
+    id: string,
+    paymentMethod?: string,
+    userId?: string | null,
+    ipAddress?: string | null,
+  ) {
+    const order = await this.db
+      .select()
+      .from(schema.orders)
+      .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Order not found.');
+
+    const finalAmount = order[0].finalAmount;
+    if (finalAmount === null) {
+      throw new BadRequestException('Order has no valid final amount.');
+    }
+
+    const finalMethod = paymentMethod ?? order[0].paymentMethod;
+
+    const updated = await this.db.transaction(async (tx) => {
+      const result = await tx
+        .update(schema.orders)
+        .set({
+          paymentStatus: 'PAID',
+          paidAt: new Date(),
+          paymentMethod: finalMethod,
+        })
+        .where(
+          and(
+            eq(schema.orders.id, id),
+            eq(schema.orders.appId, appId),
+            eq(schema.orders.paymentStatus, 'UNPAID'),
+            ne(schema.orders.status, 'CANCELLED'),
+          ),
+        )
+        .returning({ id: schema.orders.id });
+
+      if (result.length === 0) return null;
+
+      await this.transactionsService.recordInternal(tx, {
+        appId,
+        type: 'IN',
+        category: 'SALES',
+        amount: finalAmount,
+        paymentMethod: finalMethod,
+        description: `Sales for ${order[0].orderNumber}`,
+        referenceId: id,
+      });
+
+      return result[0];
+    });
+
+    if (!updated) {
+      throw new BadRequestException(
+        'Order could not be marked as paid — it may already be paid or has been cancelled.',
+      );
+    }
+
+    await this.auditService.log({
+      appId,
+      userId: userId ?? null,
+      action: AUDIT_ACTIONS.MARK_ORDER_PAID,
+      entity: 'orders',
+      entityId: id,
+      before: { paymentStatus: 'UNPAID' },
+      after: { paymentStatus: 'PAID', paymentMethod: finalMethod },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return {
+      message: 'Order marked as paid.',
+      data: { id, paymentStatus: 'PAID' },
+    };
+  }
+
+  async updateStatus(
+    appId: string,
+    id: string,
+    dto: UpdateOrderStatusDto,
+    userId?: string | null,
+    ipAddress?: string | null,
+  ) {
+    const order = await this.db
+      .select()
+      .from(schema.orders)
+      .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Order not found.');
+
+    const currentStatus = order[0].status;
+    const enabledPhases = await this.appSettingsService.getValue<string[]>(
+      appId,
+      'order_flow',
+      ORDER_FLOW_PHASES,
+    );
+    const allowed = buildAllowedTransitions(enabledPhases)[currentStatus] ?? [];
+
+    if (!allowed.includes(dto.status)) {
+      throw new BadRequestException(
+        `Cannot transition from ${currentStatus} to ${dto.status}. Allowed: ${allowed.join(', ') || 'none (terminal status)'}`,
+      );
+    }
+
+    const finalAmount = order[0].finalAmount;
+
+    const updated = await this.db.transaction(async (tx) => {
+      const result = await tx
+        .update(schema.orders)
+        .set({ status: dto.status })
+        .where(
+          and(
+            eq(schema.orders.id, id),
+            eq(schema.orders.appId, appId),
+            eq(schema.orders.status, currentStatus),
+          ),
+        )
+        .returning({
+          id: schema.orders.id,
+          paymentStatus: schema.orders.paymentStatus,
+        });
+
+      if (result.length === 0) return null;
+
+      if (
+        dto.status === 'CANCELLED' &&
+        result[0].paymentStatus === 'PAID' &&
+        finalAmount !== null &&
+        Number(finalAmount) > 0
+      ) {
+        await this.transactionsService.recordInternal(tx, {
+          appId,
+          type: 'OUT',
+          category: 'ADJUSTMENT',
+          amount: finalAmount,
+          paymentMethod: order[0].paymentMethod,
+          description: `Cancellation of order ${order[0].orderNumber}`,
+          referenceId: id,
+        });
+      }
+
+      return result[0];
+    });
+
+    if (!updated) {
+      throw new BadRequestException(
+        'Order status changed by another request — please refresh and try again.',
+      );
+    }
+
+    await this.auditService.log({
+      appId,
+      userId: userId ?? null,
+      action: AUDIT_ACTIONS.UPDATE_ORDER_STATUS,
+      entity: 'orders',
+      entityId: id,
+      before: { status: currentStatus },
+      after: { status: dto.status },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return {
+      message: `Order status updated to ${dto.status}.`,
+      data: { id, status: dto.status },
+    };
+  }
+
+  async getActiveOrders(appId: string) {
+    const activeOrders = await this.db
+      .select({
+        id: schema.orders.id,
+        orderNumber: schema.orders.orderNumber,
+        totalAmount: schema.orders.totalAmount,
+        finalAmount: schema.orders.finalAmount,
+        status: schema.orders.status,
+        dueDate: schema.orders.dueDate,
+        customerName: schema.customers.name,
+        customerPhone: schema.customers.phone,
+        createdAt: schema.orders.createdAt,
+      })
+      .from(schema.orders)
+      .leftJoin(
+        schema.customers,
+        eq(schema.orders.customerId, schema.customers.id),
+      )
+      .where(
+        and(
+          eq(schema.orders.appId, appId),
+          sql`${schema.orders.status} NOT IN ('DONE', 'CANCELLED')`,
+        ),
+      )
+      .orderBy(schema.orders.dueDate);
+
+    return {
+      message: 'Active orders successfully retrieved.',
+      data: activeOrders.map((o) => ({
+        ...o,
+        totalAmount: Number(o.totalAmount),
+      })),
+    };
+  }
+
+  async trackOrder(orderNumber: string) {
+    const order = await this.db
+      .select({
+        id: schema.orders.id,
+        orderNumber: schema.orders.orderNumber,
+        status: schema.orders.status,
+        paymentStatus: schema.orders.paymentStatus,
+        dueDate: schema.orders.dueDate,
+        createdAt: schema.orders.createdAt,
+        customerName: schema.customers.name,
+      })
+      .from(schema.orders)
+      .leftJoin(
+        schema.customers,
+        eq(schema.orders.customerId, schema.customers.id),
+      )
+      .where(eq(schema.orders.orderNumber, orderNumber))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Order not found.');
+
+    const items = await this.db
+      .select({
+        itemName: schema.orderItems.itemName,
+        qty: schema.orderItems.qty,
+      })
+      .from(schema.orderItems)
+      .where(eq(schema.orderItems.orderId, order[0].id));
+
+    const history = await this.db
+      .select({
+        action: schema.auditLogs.action,
+        before: schema.auditLogs.before,
+        after: schema.auditLogs.after,
+        createdAt: schema.auditLogs.createdAt,
+      })
+      .from(schema.auditLogs)
+      .where(
+        and(
+          eq(schema.auditLogs.entityId, order[0].id),
+          eq(schema.auditLogs.entity, 'orders'),
+        ),
+      )
+      .orderBy(schema.auditLogs.createdAt);
+
+    return {
+      message: 'Order tracking info retrieved.',
+      data: {
+        orderNumber: order[0].orderNumber,
+        status: order[0].status,
+        dueDate: order[0].dueDate,
+        createdAt: order[0].createdAt,
+        customerName: order[0].customerName ?? null,
+        items: items.map((i) => ({
+          itemName: i.itemName,
+          qty: Number(i.qty),
+        })),
+        statusHistory: history.map((h) => ({
+          status: (h.after as any)?.status ?? null,
+          timestamp: h.createdAt,
+        })),
+      },
+    };
+  }
+
+  async trackOrderByToken(trackingToken: string) {
+    const order = await this.db
+      .select({ orderNumber: schema.orders.orderNumber })
+      .from(schema.orders)
+      .where(eq(schema.orders.trackingToken, trackingToken))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Tracking token not found.');
+
+    return this.trackOrder(order[0].orderNumber);
+  }
+
+  async getReceiptData(appId: string, id: string) {
+    const order = await this.db
+      .select({
+        id: schema.orders.id,
+        orderNumber: schema.orders.orderNumber,
+        trackingToken: schema.orders.trackingToken,
+        status: schema.orders.status,
+        totalAmount: schema.orders.totalAmount,
+        discountAmount: schema.orders.discountAmount,
+        finalAmount: schema.orders.finalAmount,
+        promoId: schema.orders.promoId,
+        totalCogs: schema.orders.totalCogs,
+        paymentMethod: schema.orders.paymentMethod,
+        paymentStatus: schema.orders.paymentStatus,
+        dueDate: schema.orders.dueDate,
+        createdAt: schema.orders.createdAt,
+        metadata: schema.orders.metadata,
+        customerName: schema.customers.name,
+        customerPhone: schema.customers.phone,
+        teamMemberName: schema.teamMembers.name,
+        handledByUserName: schema.users.name,
+      })
+      .from(schema.orders)
+      .leftJoin(
+        schema.customers,
+        eq(schema.orders.customerId, schema.customers.id),
+      )
+      .leftJoin(
+        schema.teamMembers,
+        eq(schema.orders.teamMemberId, schema.teamMembers.id),
+      )
+      .leftJoin(schema.users, eq(schema.orders.handledBy, schema.users.id))
+      .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Order not found.');
+
+    const o = order[0];
+
+    let promoName: string | null = null;
+    if (o.promoId) {
+      const promo = await this.db
+        .select({ name: schema.promos.name, code: schema.promos.code })
+        .from(schema.promos)
+        .where(eq(schema.promos.id, o.promoId))
+        .limit(1);
+      promoName = promo[0]?.name ?? null;
+    }
+
+    const items = await this.db
+      .select({
+        itemName: schema.orderItems.itemName,
+        qty: schema.orderItems.qty,
+        price: schema.orderItems.price,
+        subtotal: schema.orderItems.subtotal,
+      })
+      .from(schema.orderItems)
+      .where(eq(schema.orderItems.orderId, id));
+
+    const settings = await this.db
+      .select({ key: schema.appSettings.key, value: schema.appSettings.value })
+      .from(schema.appSettings)
+      .where(eq(schema.appSettings.appId, appId));
+
+    const settingsMap = settings.reduce<Record<string, unknown>>((acc, s) => {
+      acc[s.key] = s.value;
+      return acc;
+    }, {});
+
+    return {
+      message: 'Receipt data successfully retrieved.',
+      data: {
+        business: {
+          name: settingsMap['business_name'] ?? 'Business Name',
+          address: settingsMap['business_address'] ?? null,
+          phone: settingsMap['business_phone'] ?? null,
+          footer: settingsMap['receipt_footer'] ?? 'Thank you for your order!',
+        },
+        order: {
+          orderNumber: o.orderNumber,
+          trackingToken: o.trackingToken,
+          status: o.status,
+          paymentMethod: o.paymentMethod,
+          paymentStatus: o.paymentStatus,
+          dueDate: o.dueDate,
+          createdAt: o.createdAt,
+          note: (o.metadata as { note?: string } | null)?.note ?? null,
+          handledByName: o.teamMemberName ?? o.handledByUserName ?? null,
+        },
+        customer: {
+          name: o.customerName ?? null,
+          phone: o.customerPhone ?? null,
+        },
+        items: items.map((i) => ({
+          itemName: i.itemName,
+          qty: Number(i.qty),
+          price: Number(i.price),
+          subtotal: Number(i.subtotal),
+        })),
+        summary: {
+          subtotal: Number(o.totalAmount),
+          discountAmount: Number(o.discountAmount ?? 0),
+          promoName,
+          total: Number(o.finalAmount ?? o.totalAmount),
+        },
+      },
+    };
+  }
+}';
+
+- '// cotebek/src/orders/orders.module.ts
+import { Module } from '@nestjs/common';
+import { OrdersService } from './orders.service';
+import { OrdersController } from './orders.controller';
+import { AuthModule } from 'src/auth/auth.module';
+import { AuditModule } from 'src/common/audit.module';
+import { PromosModule } from 'src/promos/promos.module';
+import { TransactionsModule } from 'src/transactions/transactions.module';
+import { TrackingWordsModule } from 'src/common/tracking-words.module';
+import { AppSettingsModule } from 'src/app-settings/app-settings.module';
+
+@Module({
+  imports: [
+    AuthModule,
+    AuditModule,
+    PromosModule,
+    TransactionsModule,
+    TrackingWordsModule,
+    AppSettingsModule,
+  ],
+  controllers: [OrdersController],
+  providers: [OrdersService],
+})
+export class OrdersModule {}';
+

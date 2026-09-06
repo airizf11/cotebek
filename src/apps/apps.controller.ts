@@ -51,7 +51,7 @@ export class AppsController {
   @ApiResponse({ status: 201, description: 'Join request sent.' })
   @ApiResponse({ status: 400, description: 'Already registered in this app.' })
   joinApp(@Req() req: any, @Body() dto: JoinAppDto) {
-    return this.appsService.requestJoinApp(req.user.id, dto.apiKey, req.ip);
+    return this.appsService.requestJoinApp(req.user.id, dto.joinCode, req.ip);
   }
 
   // 3. OWNER LIHAT DAFTAR KARYAWAN (Termasuk yang pending)

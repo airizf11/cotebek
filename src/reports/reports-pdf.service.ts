@@ -5,12 +5,18 @@ import PDFDocument from 'pdfkit';
 import { OrdersReportsService } from './orders-reports.service';
 import { TransactionsReportsService } from './transactions-reports.service';
 import { NetProfitService } from './net-profit.service';
+import {
+  BRAND_MARK,
+  SEMANTIC,
+  type ReportTheme,
+} from '../common/utils/report-theme.util';
 
 type ReportParams = {
   appId: string;
   startDate?: string;
   endDate?: string;
-  businessName?: string;
+  // businessName?: string;
+  theme: ReportTheme;
 };
 
 type Summary = {
@@ -80,7 +86,8 @@ export class ReportsPdfService {
       appId,
       startDate,
       endDate,
-      businessName = 'Laporan Bisnis',
+      // businessName = 'Laporan Bisnis',
+      theme,
     } = params;
 
     const qs = {
@@ -130,18 +137,21 @@ export class ReportsPdfService {
       expenseByCategory: expenseRes.data,
     };
 
-    return this.buildPdf(data, businessName, startDate, endDate);
+    return this.buildPdf(data, theme, startDate, endDate);
   }
 
   private buildPdf(
     data: ReportData,
-    businessName: string,
+    // businessName: string,
+    theme: ReportTheme,
     startDate?: string,
     endDate?: string,
   ): Promise<Buffer> {
     return new Promise((resolve, reject) => {
+      const businessName = theme.businessName;
       const doc = new PDFDocument({
         size: 'A4',
+        bufferPages: true,
         margins: {
           top: 48,
           bottom: 52,
@@ -182,7 +192,7 @@ export class ReportsPdfService {
        * Light surface     : #F1F5F9
        */
 
-      const C = {
+      /* const C = {
         navy: '#0A192F',
         navyLight: '#10233D',
         gold: '#D88900',
@@ -213,10 +223,23 @@ export class ReportsPdfService {
 
         danger: '#DC2626',
         dangerSoft: '#FEF2F2',
+      }; */
+
+      const C: Record<string, string> = {
+        ...SEMANTIC,
+        navy: theme.colors.primaryDark,
+        navyLight: theme.colors.primaryDarkSoft,
+        gold: theme.colors.primary,
+        goldSoft: theme.colors.primarySoft,
       };
 
-      const money = (value: number) =>
-        `Rp${Math.round(value).toLocaleString('id-ID')}`;
+      const money = (value: number) => {
+        const rounded = Math.round(value);
+        if (rounded === 0) return 'Rp0';
+
+        const formatted = Math.abs(rounded).toLocaleString('id-ID');
+        return rounded < 0 ? `-Rp${formatted}` : `Rp${formatted}`;
+      };
 
       const moneyShort = (value: number) => {
         const abs = Math.abs(value);
@@ -266,8 +289,13 @@ export class ReportsPdfService {
           font?: string;
           width?: number;
           align?: 'left' | 'center' | 'right';
+          // outsideMargin?: boolean;
         } = {},
       ) => {
+        // pdfkit creates a phantom page when doc.y is already beyond
+        // maxY at call time — reset it; y is always passed explicitly.
+        if (doc.y > doc.page.maxY()) doc.y = doc.page.margins.top;
+
         doc
           .font(options.font ?? 'Helvetica')
           .fontSize(options.size ?? 10)
@@ -277,6 +305,7 @@ export class ReportsPdfService {
             align: options.align ?? 'left',
             lineBreak: false,
           });
+        // if (options.outsideMargin) doc.page.margins.bottom = 52;
       };
 
       const roundedRect = (
@@ -285,8 +314,10 @@ export class ReportsPdfService {
         width: number,
         height: number,
         radius = 10,
-        fill = C.white,
-        stroke = C.border,
+        // fill = C.white,
+        // stroke = C.border,
+        fill: string = C.white,
+        stroke: string = C.border,
       ) => {
         doc
           .roundedRect(x, y, width, height, radius)
@@ -313,7 +344,7 @@ export class ReportsPdfService {
 
         drawText(number, 51, y + 1.5, {
           size: 7,
-          color: C.white,
+          color: theme.colors.onPrimary,
           font: 'Helvetica-Bold',
           width: 14,
           align: 'center',
@@ -354,29 +385,37 @@ export class ReportsPdfService {
       };
 
       const pageFooter = () => {
-        const y = 805;
+        const y = 770;
 
         divider(y);
 
-        drawText('CoTE System', 48, y + 10, {
+        drawText(BRAND_MARK, 48, y + 8, {
           size: 7.5,
           color: C.muted,
           font: 'Helvetica-Bold',
+          // outsideMargin: true,
         });
 
-        drawText('Generated automatically from business records', 160, y + 10, {
-          size: 7,
-          color: C.muted,
-          width: 250,
-          align: 'center',
-        });
+        drawText(
+          theme.footerLine || 'Generated automatically from business records',
+          160,
+          y + 8,
+          {
+            size: 7,
+            color: C.muted,
+            width: 250,
+            align: 'center',
+            // outsideMargin: true,
+          },
+        );
 
-        drawText(`${doc.bufferedPageRange().count}`, 520, y + 10, {
+        // Del - Page ?
+        /* drawText(`${doc.bufferedPageRange().count}`, 520, y + 10, {
           size: 7.5,
           color: C.muted,
           width: 27,
           align: 'right',
-        });
+        }); */
       };
 
       const addPage = () => {
@@ -384,6 +423,23 @@ export class ReportsPdfService {
         pageHeader();
         pageFooter();
         doc.y = 66;
+      };
+
+      const stampPageNumbers = () => {
+        const range = doc.bufferedPageRange();
+        const total = range.start + range.count;
+
+        for (let i = range.start + 1; i < total; i++) {
+          doc.switchToPage(i);
+
+          drawText(`${i + 1} / ${total}`, 495, 778, {
+            size: 7.5,
+            color: C.muted,
+            width: 52,
+            align: 'right',
+            // outsideMargin: true,
+          });
+        }
       };
 
       const statCard = (
@@ -560,7 +616,7 @@ export class ReportsPdfService {
         width: 395,
       });
 
-      drawText('Generated by CoTE System', 98, 352, {
+      drawText(BRAND_MARK, 98, 352, {
         size: 7.5,
         color: '#9AAABD',
       });
@@ -598,19 +654,20 @@ export class ReportsPdfService {
         font: 'Helvetica-Bold',
       });
 
-      drawText('CoTE System', 78, 770, {
+      drawText(BRAND_MARK, 78, 770, {
         size: 9,
         color: C.white,
         font: 'Helvetica-Bold',
       });
 
-      drawText('01', 500, 770, {
+      // Del - Ambigu Stat
+      /* drawText('01', 500, 770, {
         size: 8,
         color: C.gold,
         font: 'Helvetica-Bold',
         width: 17,
         align: 'right',
-      });
+      }); */
 
       /*
        * ============================================================
@@ -693,7 +750,7 @@ export class ReportsPdfService {
         },
         {
           label: 'COGS',
-          value: -data.netProfit.cogs,
+          value: data.netProfit.cogs === 0 ? 0 : -data.netProfit.cogs,
           color: C.danger,
         },
         {
@@ -773,7 +830,11 @@ export class ReportsPdfService {
 
       const financialRows = [
         ['Omzet Penjualan', data.netProfit.revenue, C.text],
-        ['Modal / COGS', -data.netProfit.cogs, C.danger],
+        [
+          'Modal / COGS',
+          data.netProfit.cogs === 0 ? 0 : -data.netProfit.cogs,
+          C.danger,
+        ],
         ['Laba Kotor', data.netProfit.grossProfit, C.blue],
         ['Beban Operasional', -data.netProfit.operatingExpense, C.orange],
         [
@@ -1131,6 +1192,16 @@ export class ReportsPdfService {
         let ey = 125;
 
         data.expenseByCategory.forEach((expense, index) => {
+          if (ey > 690) {
+            addPage();
+            sectionTitle(
+              '05',
+              'Expense Analysis',
+              'Lanjutan distribusi pengeluaran berdasarkan kategori transaksi.',
+            );
+            ey = 125;
+          }
+
           const percentage = (expense.total / maxExpense) * 100;
 
           const label =
@@ -1239,7 +1310,7 @@ export class ReportsPdfService {
         let rowY = 147;
 
         data.trend.forEach((item, index) => {
-          if (rowY > 755) {
+          if (rowY > 735) {
             addPage();
 
             sectionTitle(
@@ -1383,6 +1454,8 @@ export class ReportsPdfService {
           color: '#9AAABD',
         },
       );
+
+      stampPageNumbers();
 
       doc.end();
     });

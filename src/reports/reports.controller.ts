@@ -17,6 +17,7 @@ import { ReportQueryDto } from './dto/report-query.dto';
 import { StaffActivityReportsService } from './staff-activity-reports.service';
 import { ExportReportQueryDto } from './dto/export-report-query.dto';
 import { CustomersService } from 'src/customers/customers.service';
+import { ReportThemeService } from 'src/app-settings/report-theme.service';
 
 @ApiTags('Reports')
 @ApiSecurity('ApiKey')
@@ -34,6 +35,7 @@ export class ReportsController {
     private readonly appSettingsService: AppSettingsService,
     private readonly staffActivityReportsService: StaffActivityReportsService,
     private readonly customersService: CustomersService,
+    private readonly reportThemeService: ReportThemeService,
   ) {}
 
   @Get('summary')
@@ -250,14 +252,22 @@ export class ReportsController {
       format = 'xlsx',
     } = query;
     const appId = req.appInfo.id;
-    const settings = await this.appSettingsService.findAll(appId);
-    const businessName = String(settings.data.business_name ?? 'CoTE System');
-    const safeName = businessName.replace(/\s+/g, '_');
+
+    // const settings = await this.appSettingsService.findAll(appId);
+    // const businessName = String(settings.data.business_name ?? 'CoTE System');
+    // const safeName = businessName.replace(/\s+/g, '_');
+
+    const theme = await this.reportThemeService.resolve(appId);
+    const safeName =
+      theme.businessName
+        .replace(/[^A-Za-z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'CoTE';
 
     if (format === 'pdf') {
       const buffer = await this.reportsPdfService.generate({
         appId,
-        businessName,
+        // businessName,
+        theme,
         startDate,
         endDate,
       });
@@ -270,7 +280,8 @@ export class ReportsController {
 
     const buffer = await this.reportsExcelService.generate(
       appId,
-      businessName,
+      // businessName,
+      theme,
       startDate,
       endDate,
       compareStartDate,

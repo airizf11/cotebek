@@ -25,6 +25,9 @@ import { TransactionsService } from 'src/transactions/transactions.service';
 import { TrackingWordsService } from 'src/common/services/tracking-words.service';
 import { generateTrackingToken } from 'src/common/utils/tracking-token.util';
 import { AppSettingsService } from 'src/app-settings/app-settings.service';
+import { PushSubscriptionService } from 'src/notifications/push-subscription.service';
+import { PushSenderService } from 'src/notifications/push-sender.service';
+import { SubscribePushDto } from 'src/notifications/dto/subscribe-push.dto';
 
 // Status transition rules
 // V1
@@ -65,7 +68,21 @@ export class OrdersService {
     private transactionsService: TransactionsService,
     private trackingWordsService: TrackingWordsService,
     private appSettingsService: AppSettingsService,
+    private pushSubscriptionService: PushSubscriptionService,
+    private pushSenderService: PushSenderService,
   ) {}
+
+  async subscribeToPush(trackingToken: string, dto: SubscribePushDto) {
+    const order = await this.db
+      .select({ id: schema.orders.id })
+      .from(schema.orders)
+      .where(eq(schema.orders.trackingToken, trackingToken))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Tracking token not found.');
+
+    return this.pushSubscriptionService.subscribe(order[0].id, dto);
+  }
 
   async create(
     appId: string,
@@ -602,6 +619,21 @@ export class OrdersService {
       after: { status: dto.status },
       ipAddress: ipAddress ?? null,
     });
+
+    // send push
+    if (dto.status === 'READY') {
+      // Fire-and-forget — jangan await, jangan sampe gagal kirim push
+      // bikin response ke kasir jadi lambat atau ke-throw error.
+      this.pushSenderService
+        .notifyOrder(id, {
+          title: 'Pesanan Siap Diambil! 🎉',
+          body: `Order ${order[0].orderNumber} sudah siap, silakan diambil.`,
+          url: `/track/${order[0].trackingToken}`,
+        })
+        .catch((err) =>
+          this.logger.error('Failed to dispatch push notification', err),
+        );
+    }
 
     return {
       message: `Order status updated to ${dto.status}.`,

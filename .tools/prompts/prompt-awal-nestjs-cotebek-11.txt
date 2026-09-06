@@ -1,4 +1,221 @@
 # Core Transaction Engine Backend NestJS
+# tree
+'\cotebek> tree src /f
+Folder PATH listing for volume OS
+Volume serial number is EA64-DF65
+C:\...\COTEBEK\SRC
+│   app.controller.ts
+│   app.module.ts
+│   app.service.ts
+│   main.ts
+│   
+├───app-settings
+│   │   app-settings.controller.ts
+│   │   app-settings.module.ts
+│   │   app-settings.service.ts
+│   │   
+│   ├───dto
+│   │       bulk-upsert-settings.dto.ts
+│   │       create-app-setting.dto.ts
+│   │       update-app-setting.dto.ts
+│   │       upsert-setting.dto.ts
+│           
+├───app-submissions
+│   │   app-submissions.controller.ts
+│   │   app-submissions.module.ts
+│   │   app-submissions.service.ts
+│   │   
+│   └───dto
+│           approve-submission.dto.ts
+│           create-submission.dto.ts
+│           reject-submission.dto.ts
+│           set-admin-url.dto.ts
+│           
+├───apps
+│   │   apps.controller.ts
+│   │   apps.module.ts
+│   │   apps.service.ts
+│   │   
+│   ├───dto
+│   │       create-app.dto.ts
+│   │       invite-member.dto.ts
+│   │       join-app.dto.ts
+│   │       update-app.dto.ts
+│           
+├───attachments
+│   │   attachments.controller.ts
+│   │   attachments.module.ts
+│   │   attachments.service.ts
+│   │   
+│   ├───dto
+│   │       create-attachment.dto.ts
+│   │       update-attachment.dto.ts
+│           
+├───auth
+│   │   auth.controller.ts
+│   │   auth.module.ts
+│   │   auth.service.ts
+│   │   jwt-auth.guard.ts
+│   │   jwt.strategy.ts
+│   │   token-cleanup.service.ts
+│   │   
+│   ├───api-key
+│   │       api-key.guard.ts
+│   │       
+│   ├───dto
+│   │       google-login.dto.ts
+│   │       login.dto.ts
+│   │       logout.dto.ts
+│   │       refresh-token.dto.ts
+│   │       
+│   └───dual-auth
+│           dual-auth.guard.ts
+│           
+├───common
+│   │   audit-logs.module.ts
+│   │   audit.module.ts
+│   │   tracking-words.module.ts
+│   │   
+│   ├───config
+│   │       env.validation.ts
+│   │       
+│   ├───constants
+│   │       enums.constant.ts
+│   │       settings.constant.ts
+│   │       
+│   ├───controllers
+│   │       audit-logs.controller.ts
+│   │       
+│   ├───decorators
+│   │       public.decorator.ts
+│   │       roles.decorator.ts
+│   │       
+│   ├───dto
+│   │       pagination.dto.ts
+│   │       
+│   ├───filters
+│   │       http-exception.filter.ts
+│   │       
+│   ├───guards
+│   │       roles.guard.ts
+│   │       super-admin.guard.ts
+│   │       
+│   ├───interceptors
+│   │       response.interceptor.ts
+│   │       
+│   ├───services
+│   │       audit.service.ts
+│   │       logger.service.ts
+│   │       tracking-words.service.ts
+│   │       
+│   └───utils
+│           doc-number.util.ts
+│           paginate.util.ts
+│           tracking-token.util.ts
+│           
+├───customers
+│   │   customers.controller.ts
+│   │   customers.module.ts
+│   │   customers.service.ts
+│   │   
+│   ├───dto
+│   │       create-customer.dto.ts
+│   │       query-customer.dto.ts
+│   │       update-customer.dto.ts
+│           
+├───database
+│       database.module.ts
+│       schema.ts
+│       
+├───health
+│       health.controller.ts
+│       health.module.ts
+│       
+├───items
+│   │   items.controller.ts
+│   │   items.module.ts
+│   │   items.service.ts
+│   │   
+│   ├───dto
+│   │       create-item.dto.ts
+│   │       query-item.dto.ts
+│   │       update-item.dto.ts
+│           
+├───orders
+│   │   orders.controller.ts
+│   │   orders.module.ts
+│   │   orders.service.ts
+│   │   
+│   ├───dto
+│   │       create-order.dto.ts
+│   │       mark-paid.dto.ts
+│   │       query-order.dto.ts
+│   │       update-order-status.dto.ts
+│   │       update-order.dto.ts
+│           
+├───promos
+│   │   promos.controller.ts
+│   │   promos.module.ts
+│   │   promos.service.ts
+│   │   
+│   ├───dto
+│   │       apply-promo.dto.ts
+│   │       create-promo.dto.ts
+│   │       update-promo.dto.ts
+│           
+├───raw-materials
+│   │   raw-materials.controller.ts
+│   │   raw-materials.module.ts
+│   │   raw-materials.service.ts
+│   │   
+│   ├───dto
+│   │       create-raw-material.dto.ts
+│   │       update-raw-material.dto.ts
+│           
+├───reports
+│   │   net-profit.service.ts
+│   │   orders-reports.service.ts
+│   │   reports-excel.service.ts
+│   │   reports-pdf.service.ts
+│   │   reports.controller.ts
+│   │   reports.module.ts
+│   │   staff-activity-reports.service.ts
+│   │   transactions-reports.service.ts
+│   │   
+│   ├───dto
+│   │       create-report.dto.ts
+│   │       export-report-query.dto.ts
+│   │       report-query.dto.ts
+│   │       update-report.dto.ts
+│           
+├───team-members
+│   │   team-members.controller.ts
+│   │   team-members.module.ts
+│   │   team-members.service.ts
+│   │   
+│   ├───dto
+│   │       create-team-member.dto.ts
+│   │       update-team-member.dto.ts
+│           
+├───transactions
+│   │   transactions.controller.ts
+│   │   transactions.module.ts
+│   │   transactions.service.ts
+│   │   
+│   ├───dto
+│   │       create-transaction.dto.ts
+│   │       get-transactions.dto.ts
+│   │       update-transaction.dto.ts
+│           
+└───users
+    │   users.controller.ts
+    │   users.module.ts
+    │   users.service.ts
+    │   
+    ├───dto
+    │       create-user.dto.ts
+    │       update-user.dto.ts';
+
 # setup
 - '#!/bin/sh
 set -e

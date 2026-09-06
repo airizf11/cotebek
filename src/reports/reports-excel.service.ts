@@ -4,25 +4,34 @@ import * as ExcelJS from 'exceljs';
 import { OrdersReportsService } from './orders-reports.service';
 import { TransactionsReportsService } from './transactions-reports.service';
 import { NetProfitService } from './net-profit.service';
+import {
+  BRAND_MARK,
+  SEMANTIC,
+  toArgb,
+  type ReportTheme,
+} from '../common/utils/report-theme.util';
 
-const COLORS = {
-  navy: '18324D',
-  gold: 'D88900',
-  blue: '2563EB',
-  green: '059669',
-  red: 'DC2626',
-  purple: '7C3AED',
-  orange: 'EA580C',
-  pink: 'DB2777',
-  text: '0F172A',
-  muted: '64748B',
-  surface: 'F1F5F9',
-  border: 'D7E0E9',
-  white: 'FFFFFF',
-};
+/* const COLORS = {
+  navy: 'FF18324D',
+  gold: 'FFD88900',
+  blue: 'FF2563EB',
+  green: 'FF059669',
+  red: 'FFDC2626',
+  purple: 'FF7C3AED',
+  orange: 'FFEA580C',
+  pink: 'FFDB2777',
+  text: 'FF0F172A',
+  muted: 'FF64748B',
+  surface: 'FFF1F5F9',
+  border: 'FFD7E0E9',
+  white: 'FFFFFFFF',
+}; */
+const argb = (hex: string) => (hex.length === 6 ? `FF${hex}` : hex);
 
 @Injectable()
 export class ReportsExcelService {
+  private COLORS!: Record<string, string>;
+
   constructor(
     private readonly ordersReportsService: OrdersReportsService,
     private readonly transactionsReportsService: TransactionsReportsService,
@@ -31,13 +40,32 @@ export class ReportsExcelService {
 
   async generate(
     appId: string,
-    businessName: string,
+    // businessName: string,
+    theme: ReportTheme,
     startDate: string,
     endDate: string,
     compareStartDate?: string,
     compareEndDate?: string,
   ): Promise<Buffer> {
     const hasCompare = !!(compareStartDate && compareEndDate);
+
+    const businessName = theme.businessName;
+
+    this.COLORS = {
+      navy: toArgb(theme.colors.primaryDark),
+      gold: toArgb(theme.colors.primary),
+      blue: toArgb(SEMANTIC.blue),
+      green: toArgb(SEMANTIC.green),
+      red: toArgb(SEMANTIC.danger),
+      purple: toArgb(SEMANTIC.purple),
+      orange: toArgb(SEMANTIC.orange),
+      pink: toArgb(SEMANTIC.pink),
+      text: toArgb(SEMANTIC.text),
+      muted: toArgb(SEMANTIC.muted),
+      surface: toArgb(SEMANTIC.surface),
+      border: toArgb(SEMANTIC.border),
+      white: toArgb(SEMANTIC.white),
+    };
 
     const [
       summaryRes,
@@ -104,6 +132,11 @@ export class ReportsExcelService {
     workbook.created = new Date();
     workbook.modified = new Date();
     workbook.properties.date1904 = false;
+
+    workbook.title = `Laporan Bisnis — ${businessName}`;
+    workbook.subject = 'Business Performance Report';
+    workbook.keywords = 'CoTE, laporan, bisnis';
+    workbook.category = 'Report';
 
     this.buildOverviewSheet(
       workbook,
@@ -172,12 +205,12 @@ export class ReportsExcelService {
     ];
 
     ws.mergeCells('B2:I2');
-    ws.getCell('B2').value = 'CoTE BUSINESS REPORT';
+    ws.getCell('B2').value = 'BUSINESS REPORT';
     ws.getCell('B2').font = {
       name: 'Aptos Display',
       size: 22,
       bold: true,
-      color: { argb: COLORS.navy },
+      color: { argb: this.COLORS.navy },
     };
 
     ws.mergeCells('B3:I3');
@@ -186,7 +219,7 @@ export class ReportsExcelService {
       name: 'Aptos',
       size: 12,
       bold: true,
-      color: { argb: COLORS.gold },
+      color: { argb: this.COLORS.gold },
     };
 
     ws.mergeCells('B4:I4');
@@ -196,7 +229,7 @@ export class ReportsExcelService {
     ws.getCell('B4').font = {
       name: 'Aptos',
       size: 10,
-      color: { argb: COLORS.muted },
+      color: { argb: this.COLORS.muted },
     };
 
     ws.mergeCells('B5:I5');
@@ -205,7 +238,7 @@ export class ReportsExcelService {
     ws.getCell('B5').font = {
       name: 'Aptos',
       size: 9,
-      color: { argb: COLORS.muted },
+      color: { argb: this.COLORS.muted },
       italic: true,
     };
 
@@ -216,7 +249,7 @@ export class ReportsExcelService {
       'B9:C12',
       'REVENUE',
       summary.revenue,
-      COLORS.blue,
+      this.COLORS.blue,
       'currency',
     );
 
@@ -225,7 +258,7 @@ export class ReportsExcelService {
       'D9:E12',
       'GROSS PROFIT',
       summary.grossProfit,
-      COLORS.green,
+      this.COLORS.green,
       'currency',
     );
 
@@ -234,7 +267,7 @@ export class ReportsExcelService {
       'F9:G12',
       'NET PROFIT',
       netProfit.netProfit,
-      netProfit.netProfit >= 0 ? COLORS.green : COLORS.red,
+      netProfit.netProfit >= 0 ? this.COLORS.green : this.COLORS.red,
       'currency',
     );
 
@@ -243,21 +276,21 @@ export class ReportsExcelService {
       'H9:I12',
       'TOTAL ORDERS',
       summary.totalOrders,
-      COLORS.gold,
+      this.COLORS.gold,
       'number',
     );
 
     this.addSectionTitle(ws, 'B14:E14', 'PROFIT & LOSS');
 
     const pnl = [
-      ['Revenue', netProfit.revenue, COLORS.text],
-      ['COGS', -netProfit.cogs, COLORS.red],
-      ['Gross Profit', netProfit.grossProfit, COLORS.green],
-      ['Operating Expenses', -netProfit.operatingExpense, COLORS.red],
+      ['Revenue', netProfit.revenue, this.COLORS.text],
+      ['COGS', -netProfit.cogs, this.COLORS.red],
+      ['Gross Profit', netProfit.grossProfit, this.COLORS.green],
+      ['Operating Expenses', -netProfit.operatingExpense, this.COLORS.red],
       [
         'Net Profit',
         netProfit.netProfit,
-        netProfit.netProfit >= 0 ? COLORS.green : COLORS.red,
+        netProfit.netProfit >= 0 ? this.COLORS.green : this.COLORS.red,
       ],
     ];
 
@@ -272,7 +305,7 @@ export class ReportsExcelService {
         name: 'Aptos',
         size: label === 'Net Profit' ? 11 : 10,
         bold: label === 'Gross Profit' || label === 'Net Profit',
-        color: { argb: COLORS.text },
+        color: { argb: this.COLORS.text },
       };
 
       ws.getCell(`D${row}`).font = {
@@ -289,7 +322,7 @@ export class ReportsExcelService {
           ws.getCell(row, col).border = {
             top: {
               style: label === 'Net Profit' ? 'medium' : 'thin',
-              color: { argb: COLORS.border },
+              color: { argb: this.COLORS.border },
             },
           };
         }
@@ -301,7 +334,7 @@ export class ReportsExcelService {
     const promoRows = [
       ['Total Discount', promo.totalDiscount, 'currency'],
       ['Promo Orders', promo.ordersWithPromo, 'number'],
-      ['Discount Rate', promo.discountPercentage, 'percentageText'],
+      ['Discount Rate', promo.discountPercentage, 'percentage'],
     ];
 
     promoRows.forEach(([label, value, type], index) => {
@@ -315,18 +348,25 @@ export class ReportsExcelService {
       ws.getCell(`F${row}`).font = {
         name: 'Aptos',
         size: 10,
-        color: { argb: COLORS.muted },
+        color: { argb: this.COLORS.muted },
       };
 
       ws.getCell(`I${row}`).font = {
         name: 'Aptos',
         size: 10,
         bold: true,
-        color: { argb: COLORS.orange },
+        color: { argb: this.COLORS.orange },
       };
 
       if (type === 'currency') {
         ws.getCell(`I${row}`).numFmt = '"Rp" #,##0;[Red]-"Rp" #,##0;—';
+      }
+
+      if (type === 'percentage') {
+        ws.getCell(`I${row}`).value = this.parsePercentage(
+          promo.discountPercentage,
+        );
+        ws.getCell(`I${row}`).numFmt = '0.0%';
       }
     });
 
@@ -349,12 +389,12 @@ export class ReportsExcelService {
         ws.getCell(cell).font = {
           bold: true,
           size: 9,
-          color: { argb: COLORS.white },
+          color: { argb: this.COLORS.white },
         };
         ws.getCell(cell).fill = {
           type: 'pattern',
           pattern: 'solid',
-          fgColor: { argb: COLORS.navy },
+          fgColor: { argb: this.COLORS.navy },
         };
       });
 
@@ -380,7 +420,7 @@ export class ReportsExcelService {
           ws.getCell(`E${row}`).font = {
             bold: true,
             color: {
-              argb: change >= 0 ? COLORS.green : COLORS.red,
+              argb: change >= 0 ? this.COLORS.green : this.COLORS.red,
             },
           };
         }
@@ -392,12 +432,12 @@ export class ReportsExcelService {
         ws.getCell('F23').font = {
           bold: true,
           size: 9,
-          color: { argb: COLORS.white },
+          color: { argb: this.COLORS.white },
         };
         ws.getCell('F23').fill = {
           type: 'pattern',
           pattern: 'solid',
-          fgColor: { argb: COLORS.orange },
+          fgColor: { argb: this.COLORS.orange },
         };
 
         ws.mergeCells('F24:H24');
@@ -416,11 +456,11 @@ export class ReportsExcelService {
     }
 
     ws.mergeCells('B30:I30');
-    ws.getCell('B30').value = 'Generated by CoTE';
+    ws.getCell('B30').value = BRAND_MARK;
     ws.getCell('B30').alignment = { horizontal: 'right' };
     ws.getCell('B30').font = {
       size: 8,
-      color: { argb: COLORS.muted },
+      color: { argb: this.COLORS.muted },
       italic: true,
     };
   }
@@ -461,8 +501,9 @@ export class ReportsExcelService {
       const cogs = revenue - profit;
       const margin = revenue === 0 ? 0 : profit / revenue;
 
-      ws.getCell(row, 1).value = this.parseDate(item.date);
-      ws.getCell(row, 1).numFmt = 'dd mmm yyyy';
+      ws.getCell(row, 1).value = item.date;
+      ws.getCell(row, 1).numFmt = '@';
+      ws.getCell(row, 1).alignment = { horizontal: 'left' };
 
       ws.getCell(row, 2).value = revenue;
       ws.getCell(row, 3).value = cogs;
@@ -535,7 +576,7 @@ export class ReportsExcelService {
         type: 'pattern',
         pattern: 'solid',
         fgColor: {
-          argb: index === 0 ? 'FFF4D6' : COLORS.surface,
+          argb: index === 0 ? 'FFFFF4D6' : argb(this.COLORS.surface),
         },
       };
     });
@@ -646,7 +687,7 @@ export class ReportsExcelService {
       ws.getCell(row, 2).fill = {
         type: 'pattern',
         pattern: 'solid',
-        fgColor: { argb: COLORS.surface },
+        fgColor: { argb: this.COLORS.surface },
       };
     });
 
@@ -673,7 +714,7 @@ export class ReportsExcelService {
     color: string,
     type: 'currency' | 'number',
   ) {
-    ws.mergeCells(range);
+    /* ws.mergeCells(range);
 
     const startCell = range.split(':')[0];
     const start = ws.getCell(startCell);
@@ -690,7 +731,7 @@ export class ReportsExcelService {
       name: 'Aptos',
       size: 12,
       bold: true,
-      color: { argb: color },
+      color: { argb: argb(color) },
     };
 
     start.fill = {
@@ -704,7 +745,59 @@ export class ReportsExcelService {
       left: { style: 'thin', color: { argb: COLORS.border } },
       bottom: { style: 'thin', color: { argb: COLORS.border } },
       right: { style: 'thin', color: { argb: COLORS.border } },
+    }; */
+
+    const [startAddr, endAddr] = range.split(':');
+    const startCol = startAddr.replace(/\d/g, '');
+    const startRow = Number(startAddr.replace(/\D/g, ''));
+    const endCol = endAddr.replace(/\d/g, '');
+
+    ws.mergeCells(`${startCol}${startRow}:${endCol}${startRow}`);
+    ws.mergeCells(`${startCol}${startRow + 1}:${endCol}${startRow + 1}`);
+    ws.mergeCells(`${startCol}${startRow + 2}:${endCol}${startRow + 2}`);
+
+    const labelCell = ws.getCell(`${startCol}${startRow + 1}`);
+    labelCell.value = label;
+    labelCell.font = {
+      name: 'Aptos',
+      size: 8,
+      bold: true,
+      color: { argb: argb(this.COLORS.muted) },
     };
+    labelCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+    const valueCell = ws.getCell(`${startCol}${startRow + 2}`);
+    valueCell.value =
+      type === 'currency'
+        ? this.formatCurrency(value)
+        : this.formatNumber(value);
+    valueCell.font = {
+      name: 'Aptos',
+      size: 13,
+      bold: true,
+      color: { argb: argb(color) },
+    };
+    valueCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+    for (let r = startRow; r <= startRow + 2; r++) {
+      ws.getRow(r).height = r === startRow ? 6 : r === startRow + 1 ? 14 : 24;
+      ws.getCell(`${startCol}${r}`).fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: argb(r === startRow ? color : this.COLORS.white) },
+      };
+      ws.getCell(`${startCol}${r}`).border = {
+        left: { style: 'thin', color: { argb: argb(this.COLORS.border) } },
+        right: { style: 'thin', color: { argb: argb(this.COLORS.border) } },
+      };
+      if (r === startRow + 2) {
+        ws.getCell(`${startCol}${r}`).border = {
+          left: { style: 'thin', color: { argb: argb(this.COLORS.border) } },
+          right: { style: 'thin', color: { argb: argb(this.COLORS.border) } },
+          bottom: { style: 'thin', color: { argb: argb(this.COLORS.border) } },
+        };
+      }
+    }
   }
 
   private addSectionTitle(ws: ExcelJS.Worksheet, range: string, title: string) {
@@ -717,13 +810,13 @@ export class ReportsExcelService {
       name: 'Aptos',
       size: 10,
       bold: true,
-      color: { argb: COLORS.navy },
+      color: { argb: this.COLORS.navy },
     };
 
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: COLORS.surface },
+      fgColor: { argb: this.COLORS.surface },
     };
 
     cell.alignment = {
@@ -743,7 +836,7 @@ export class ReportsExcelService {
       name: 'Aptos Display',
       size: 18,
       bold: true,
-      color: { argb: COLORS.navy },
+      color: { argb: this.COLORS.navy },
     };
 
     ws.mergeCells('A2:E2');
@@ -751,7 +844,7 @@ export class ReportsExcelService {
     ws.getCell('A2').font = {
       name: 'Aptos',
       size: 9,
-      color: { argb: COLORS.muted },
+      color: { argb: this.COLORS.muted },
     };
   }
 
@@ -760,13 +853,13 @@ export class ReportsExcelService {
       name: 'Aptos',
       size: 9,
       bold: true,
-      color: { argb: COLORS.white },
+      color: { argb: this.COLORS.white },
     };
 
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: COLORS.navy },
+      fgColor: { argb: this.COLORS.navy },
     };
 
     cell.alignment = {
@@ -777,7 +870,7 @@ export class ReportsExcelService {
     cell.border = {
       bottom: {
         style: 'thin',
-        color: { argb: COLORS.border },
+        color: { argb: this.COLORS.border },
       },
     };
   }
@@ -789,13 +882,13 @@ export class ReportsExcelService {
       cell.font = {
         name: 'Aptos',
         size: 9,
-        color: { argb: COLORS.text },
+        color: { argb: this.COLORS.text },
       };
 
       cell.border = {
         bottom: {
           style: 'hair',
-          color: { argb: COLORS.border },
+          color: { argb: this.COLORS.border },
         },
       };
 
@@ -803,14 +896,17 @@ export class ReportsExcelService {
         cell.fill = {
           type: 'pattern',
           pattern: 'solid',
-          fgColor: { argb: 'FAFBFC' },
+          fgColor: { argb: 'FFFAFBFC' },
         };
       }
     }
   }
 
   private formatCurrency(value: number) {
-    return `Rp${new Intl.NumberFormat('id-ID').format(value)}`;
+    const rounded = Math.round(value);
+    if (rounded === 0) return 'Rp0';
+    const formatted = new Intl.NumberFormat('id-ID').format(Math.abs(rounded));
+    return rounded < 0 ? `-Rp${formatted}` : `Rp${formatted}`;
   }
 
   private formatNumber(value: number) {
