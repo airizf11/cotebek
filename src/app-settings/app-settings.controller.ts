@@ -67,7 +67,7 @@ export class AppSettingsController {
   }
 
   @Post()
-  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER)
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   upsert(@Req() req: any, @Body() dto: UpsertSettingDto) {
     return this.appSettingsService.upsert(
       req.appInfo.id,
@@ -78,7 +78,7 @@ export class AppSettingsController {
   }
 
   @Post('bulk')
-  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER)
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   bulkUpsert(@Req() req: any, @Body() dto: BulkUpsertSettingsDto) {
     return this.appSettingsService.bulkUpsert(
       req.appInfo.id,
@@ -89,7 +89,7 @@ export class AppSettingsController {
   }
 
   @Delete(':key')
-  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER)
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   remove(@Req() req: any, @Param('key') key: string) {
     return this.appSettingsService.remove(
       req.appInfo.id,

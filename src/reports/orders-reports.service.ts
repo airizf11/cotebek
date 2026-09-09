@@ -15,6 +15,7 @@ import {
   sql,
   isNotNull,
   SQL,
+  isNull,
 } from 'drizzle-orm';
 import { AppSettingsService } from 'src/app-settings/app-settings.service';
 import { SETTINGS_KEYS } from 'src/common/constants/settings.constant';
@@ -191,7 +192,8 @@ export class OrdersReportsService {
       eq(schema.transactions.appId, appId),
       eq(schema.transactions.paymentStatus, 'PAID'),
       eq(schema.transactions.category, 'SALES'),
-      // ne(schema.transactions.category, 'ADJUSTMENT'),
+      isNull(schema.transactions.deletedAt), // del filtered
+      ne(schema.transactions.category, 'ADJUSTMENT'),
       ...this.buildDateFilters(
         schema.transactions.createdAt,
         startDate,

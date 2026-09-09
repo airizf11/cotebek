@@ -9,6 +9,7 @@ import {
   Query,
   Patch,
   Param,
+  Delete,
 } from '@nestjs/common';
 import { TransactionsService } from './transactions.service';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
@@ -25,6 +26,7 @@ import { DualAuthGuard } from 'src/auth/dual-auth/dual-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';
 import { SkipThrottle } from '@nestjs/throttler';
 import { GetTransactionsDto } from './dto/get-transactions.dto';
+import { DeleteReasonDto } from 'src/common/dto/delete-reason.dto';
 
 @ApiTags('Transactions')
 @ApiSecurity('ApiKey')
@@ -106,5 +108,24 @@ export class TransactionsController {
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
   findOne(@Req() req: any, @Param('id') id: string) {
     return this.transactionsService.findOne(req.appInfo.id, id);
+  }
+
+  @Delete(':id')
+  @Roles(APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  @ApiOperation({
+    summary: 'Soft-delete a transaction (excluded from all reports)',
+  })
+  delete(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: DeleteReasonDto,
+  ) {
+    return this.transactionsService.delete(
+      req.appInfo.id,
+      id,
+      dto?.reason,
+      req.user?.id,
+      req.ip,
+    );
   }
 }

@@ -57,6 +57,7 @@ export const auditActionEnum = pgEnum('audit_action', [
   // Transactions
   'CREATE_TRANSACTION',
   'MARK_TRANSACTION_PAID',
+  'DELETE_TRANSACTION',
   // Customers
   'CREATE_CUSTOMER',
   'UPDATE_CUSTOMER',
@@ -78,6 +79,9 @@ export const auditActionEnum = pgEnum('audit_action', [
   // API Keys
   'CREATE_API_KEY',
   'REVOKE_API_KEY',
+  // Assets
+  'CREATE_ASSET',
+  'DELETE_ASSET',
 ]);
 export const genderEnum = pgEnum('gender', ['MALE', 'FEMALE', 'OTHER']);
 export const orderStatusEnum = pgEnum('order_status', [
@@ -412,6 +416,32 @@ export const transactions = pgTable('transactions', {
     withTimezone: true,
     mode: 'date',
   }).defaultNow(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
+});
+
+export const assets = pgTable('assets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appId: uuid('app_id')
+    .references(() => apps.id, { onDelete: 'cascade' })
+    .notNull(),
+  name: varchar('name', { length: 255 }).notNull(),
+  purchaseCost: decimal('purchase_cost', { precision: 15, scale: 2 }).notNull(),
+  purchaseDate: timestamp('purchase_date', {
+    withTimezone: true,
+    mode: 'date',
+  }).notNull(),
+  usefulLifeMonths: integer('useful_life_months').notNull(),
+  salvageValue: decimal('salvage_value', { precision: 15, scale: 2 })
+    .default('0')
+    .notNull(),
+  linkedTransactionIds: jsonb('linked_transaction_ids')
+    .$type<string[]>()
+    .default([]),
+  createdAt: timestamp('created_at', {
+    withTimezone: true,
+    mode: 'date',
+  }).defaultNow(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
 });
 
 export const customers = pgTable(

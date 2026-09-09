@@ -9,7 +9,21 @@ export function generateApiKey(): {
   keyPrefix: string;
 } {
   const random = crypto.randomBytes(32).toString('hex');
+
+  // Ini REAL VALUE / API key yang nantinya diberikan ke user
   const rawKey = `${KEY_PREFIX}${random}`;
+
+  // Baru di-hash untuk disimpan di database
+  const keyHash = hashApiKey(rawKey);
+
+  // log
+  console.log('=================================');
+  console.log('NEW API KEY GENERATED');
+  console.log('Raw API Key:', rawKey);
+  console.log('API Key Hash:', keyHash);
+  console.log('API Key Prefix:', rawKey.slice(0, 12));
+  console.log('=================================');
+
   return {
     rawKey,
     keyHash: hashApiKey(rawKey),

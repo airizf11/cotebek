@@ -3,7 +3,19 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import { eq, and, gte, lte, sum, count, desc, SQL, ne, sql } from 'drizzle-orm';
+import {
+  eq,
+  and,
+  gte,
+  lte,
+  sum,
+  count,
+  desc,
+  SQL,
+  ne,
+  sql,
+  isNull,
+} from 'drizzle-orm';
 
 @Injectable()
 export class TransactionsReportsService {
@@ -37,6 +49,8 @@ export class TransactionsReportsService {
       eq(schema.transactions.type, 'OUT'),
       eq(schema.transactions.paymentStatus, 'PAID'), // ← cuma expense yang udah dibayar
       ne(schema.transactions.category, 'ADJUSTMENT'),
+      ne(schema.transactions.category, 'CAPEX'),
+      isNull(schema.transactions.deletedAt), // del filtered
       ...this.buildDateFilters(
         schema.transactions.createdAt,
         startDate,
@@ -73,6 +87,7 @@ export class TransactionsReportsService {
       eq(schema.transactions.type, 'OUT'),
       eq(schema.transactions.paymentStatus, 'PAID'),
       ne(schema.transactions.category, 'ADJUSTMENT'),
+      isNull(schema.transactions.deletedAt), // del filtered
       ...this.buildDateFilters(
         schema.transactions.createdAt,
         startDate,
@@ -111,6 +126,7 @@ export class TransactionsReportsService {
       eq(schema.transactions.type, 'IN'),
       eq(schema.transactions.paymentStatus, 'PAID'),
       ne(schema.transactions.category, 'ADJUSTMENT'),
+      isNull(schema.transactions.deletedAt), // del filtered
       ...this.buildDateFilters(
         schema.transactions.createdAt,
         startDate,
@@ -144,6 +160,7 @@ export class TransactionsReportsService {
       eq(schema.transactions.appId, appId),
       eq(schema.transactions.paymentStatus, 'PAID'),
       ne(schema.transactions.category, 'ADJUSTMENT'),
+      isNull(schema.transactions.deletedAt), // del filtered
       ...this.buildDateFilters(
         schema.transactions.createdAt,
         startDate,
@@ -188,6 +205,7 @@ export class TransactionsReportsService {
     const filters = [
       eq(schema.transactions.appId, appId),
       eq(schema.transactions.category, 'ADJUSTMENT'),
+      isNull(schema.transactions.deletedAt), // del filtered
       ...this.buildDateFilters(
         schema.transactions.createdAt,
         startDate,

@@ -10,7 +10,7 @@ import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import { eq, gte, lte, and, desc, count, sum } from 'drizzle-orm';
+import { eq, gte, lte, and, desc, count, sum, isNull } from 'drizzle-orm';
 import { AuditService } from 'src/common/services/audit.service';
 import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
 import { PaginationDto } from 'src/common/dto/pagination.dto';
@@ -207,6 +207,53 @@ export class TransactionsService {
     };
   }
 
+  async delete(
+    appId: string,
+    id: string,
+    reason?: string,
+    userId?: string | null,
+    ipAddress?: string | null,
+  ) {
+    const record = await this.db
+      .select()
+      .from(schema.transactions)
+      .where(
+        and(
+          eq(schema.transactions.id, id),
+          eq(schema.transactions.appId, appId),
+        ),
+      )
+      .limit(1);
+
+    if (!record[0]) throw new NotFoundException('Transaction not found.');
+    if (record[0].deletedAt) {
+      throw new BadRequestException('Transaction already deleted.');
+    }
+
+    await this.db
+      .update(schema.transactions)
+      .set({ deletedAt: new Date() })
+      .where(
+        and(
+          eq(schema.transactions.id, id),
+          eq(schema.transactions.appId, appId),
+        ),
+      );
+
+    await this.auditService.log({
+      appId,
+      userId: userId ?? null,
+      action: AUDIT_ACTIONS.DELETE_TRANSACTION,
+      entity: 'transactions',
+      entityId: id,
+      before: { ...record[0], amount: Number(record[0].amount) },
+      after: { deleted: true, reason: reason ?? null },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return { message: 'Transaction successfully deleted.' };
+  }
+
   async findAll(
     appId: string,
     pagination: PaginationDto,
@@ -216,7 +263,10 @@ export class TransactionsService {
   ) {
     const { page = 1, limit = 20, offset } = pagination;
 
-    const filters = [eq(schema.transactions.appId, appId)];
+    const filters = [
+      eq(schema.transactions.appId, appId),
+      isNull(schema.transactions.deletedAt),
+    ];
 
     // V1
     /* if (startDate)

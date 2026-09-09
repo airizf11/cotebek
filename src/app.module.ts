@@ -26,6 +26,8 @@ import { TrackingWordsModule } from './common/tracking-words.module';
 import { AppSubmissionsModule } from './app-submissions/app-submissions.module';
 import { HealthModule } from './health/health.module';
 import { ApiKeysModule } from './api-keys/api-keys.module';
+import { RoleMapModule } from './admin-tools/role-map.module';
+import { AssetsModule } from './assets/assets.module';
 
 @Module({
   imports: [
@@ -68,6 +70,8 @@ import { ApiKeysModule } from './api-keys/api-keys.module';
     AppSubmissionsModule,
     HealthModule,
     ApiKeysModule,
+    RoleMapModule,
+    AssetsModule,
   ],
   controllers: [AppController],
   providers: [

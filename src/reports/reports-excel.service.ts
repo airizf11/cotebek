@@ -287,6 +287,7 @@ export class ReportsExcelService {
       ['COGS', -netProfit.cogs, this.COLORS.red],
       ['Gross Profit', netProfit.grossProfit, this.COLORS.green],
       ['Operating Expenses', -netProfit.operatingExpense, this.COLORS.red],
+      ['Depreciation', -netProfit.depreciationExpense, this.COLORS.orange],
       [
         'Net Profit',
         netProfit.netProfit,

@@ -54,6 +54,7 @@ type NetProfit = {
   cogs: number;
   grossProfit: number;
   operatingExpense: number;
+  depreciationExpense: number;
   netProfit: number;
 };
 
@@ -764,16 +765,23 @@ export class ReportsPdfService {
           color: C.orange,
         },
         {
+          label: 'Penyusutan',
+          value: -data.netProfit.depreciationExpense,
+          color: C.orange,
+        },
+        {
           label: 'Laba Bersih',
           value: data.netProfit.netProfit,
           color: data.netProfit.netProfit >= 0 ? C.gold : C.danger,
         },
       ];
 
-      const bridgeWidth = 82;
+      // const bridgeWidth = 82;
+      const bridgeWidth = 66;
+      const bridgeSpacing = 77;
 
       bridgeItems.forEach((item, index) => {
-        const x = 68 + index * 93;
+        const x = 68 + index * bridgeSpacing;
 
         doc
           .roundedRect(x, bridgeY, bridgeWidth, 76, 9)
@@ -804,7 +812,7 @@ export class ReportsPdfService {
       });
 
       drawText(
-        'Laba bersih dihitung sebagai laba kotor dikurangi seluruh OUT transaction yang tercatat.',
+        'Laba bersih dihitung sebagai laba kotor dikurangi beban operasional (transaksi OUT non-CAPEX) dan beban penyusutan aset.',
         68,
         bridgeY + 94,
         {
@@ -837,6 +845,7 @@ export class ReportsPdfService {
         ],
         ['Laba Kotor', data.netProfit.grossProfit, C.blue],
         ['Beban Operasional', -data.netProfit.operatingExpense, C.orange],
+        ['Beban Penyusutan', -data.netProfit.depreciationExpense, C.orange],
         [
           'Laba Bersih',
           data.netProfit.netProfit,
@@ -849,16 +858,16 @@ export class ReportsPdfService {
       financialRows.forEach(([label, value, color], index) => {
         const amount = Number(value);
 
-        if (index === 2 || index === 4) {
+        if (index === 2 || index === 5) {
           doc
             .roundedRect(48, fy - 5, 499, 48, 8)
-            .fill(index === 4 ? C.goldSoft : C.blueSoft);
+            .fill(index === 5 ? C.goldSoft : C.blueSoft);
         }
 
         drawText(String(label), 68, fy + 9, {
-          size: index === 4 ? 10 : 9,
-          color: index === 4 ? C.navy : C.subtle,
-          font: index === 2 || index === 4 ? 'Helvetica-Bold' : 'Helvetica',
+          size: index === 5 ? 10 : 9,
+          color: index === 5 ? C.navy : C.subtle,
+          font: index === 2 || index === 5 ? 'Helvetica-Bold' : 'Helvetica',
           width: 280,
         });
 
@@ -867,7 +876,7 @@ export class ReportsPdfService {
           350,
           fy + 9,
           {
-            size: index === 4 ? 11 : 9,
+            size: index === 5 ? 11 : 9,
             color: String(color),
             font: 'Helvetica-Bold',
             width: 175,
@@ -875,7 +884,7 @@ export class ReportsPdfService {
           },
         );
 
-        fy += index === 2 || index === 4 ? 62 : 42;
+        fy += index === 2 || index === 5 ? 62 : 42;
       });
 
       // Margin cards
@@ -1391,7 +1400,11 @@ export class ReportsPdfService {
         ],
         [
           'Net Profit',
-          'Laba bersih dihitung dari laba kotor dikurangi beban operasional.',
+          'Laba bersih dihitung dari laba kotor dikurangi beban operasional (di luar transaksi CAPEX) dan beban penyusutan aset tetap.',
+        ],
+        [
+          'Depreciation',
+          'Beban penyusutan dihitung garis lurus (straight-line), diprorata harian sesuai overlap aset dengan periode laporan.',
         ],
         [
           'Payment Methods',

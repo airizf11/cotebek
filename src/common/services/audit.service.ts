@@ -56,6 +56,7 @@ export class AuditService {
           userId: schema.auditLogs.userId,
           userName: schema.users.name,
           userEmail: schema.users.email,
+          apiKeyLabel: schema.apiKeys.label,
           action: schema.auditLogs.action,
           entity: schema.auditLogs.entity,
           entityId: schema.auditLogs.entityId,
@@ -66,6 +67,10 @@ export class AuditService {
         })
         .from(schema.auditLogs)
         .leftJoin(schema.users, eq(schema.auditLogs.userId, schema.users.id))
+        .leftJoin(
+          schema.apiKeys,
+          eq(schema.auditLogs.apiKeyId, schema.apiKeys.id),
+        )
         .where(eq(schema.auditLogs.appId, appId))
         .orderBy(desc(schema.auditLogs.createdAt))
         .limit(limit)

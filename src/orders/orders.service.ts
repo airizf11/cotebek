@@ -257,6 +257,12 @@ export class OrdersService {
 
           await tx.insert(schema.orderItems).values(itemsToInsert);
 
+          const txCreatedAt = dto.paidAt
+            ? new Date(dto.paidAt)
+            : dto.orderDate
+              ? new Date(dto.orderDate)
+              : undefined;
+
           if (paymentStatus === 'PAID') {
             await this.transactionsService.recordInternal(tx, {
               appId,
@@ -266,7 +272,7 @@ export class OrdersService {
               paymentMethod: dto.paymentMethod,
               description: `Sales for ${orderNumber}`,
               referenceId: orderId,
-              createdAt: dto.orderDate ? new Date(dto.orderDate) : undefined,
+              createdAt: txCreatedAt,
             });
           }
 
