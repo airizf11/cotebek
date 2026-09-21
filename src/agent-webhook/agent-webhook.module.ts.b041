@@ -1,0 +1,11 @@
+// cotebek/src/agent-webhook/agent-webhook.module.ts
+import { Module } from '@nestjs/common';
+import { AgentWebhookService } from './agent-webhook.service';
+import { AppSettingsModule } from 'src/app-settings/app-settings.module';
+
+@Module({
+  imports: [AppSettingsModule],
+  providers: [AgentWebhookService],
+  exports: [AgentWebhookService],
+})
+export class AgentWebhookModule {}

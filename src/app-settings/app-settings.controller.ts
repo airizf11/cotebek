@@ -68,24 +68,28 @@ export class AppSettingsController {
 
   @Post()
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
-  upsert(@Req() req: any, @Body() dto: UpsertSettingDto) {
-    return this.appSettingsService.upsert(
+  async upsert(@Req() req: any, @Body() dto: UpsertSettingDto) {
+    const result = await this.appSettingsService.upsert(
       req.appInfo.id,
       dto,
       req.user?.id,
       req.ip,
     );
+    this.reportThemeService.invalidate(req.appInfo.id);
+    return result;
   }
 
   @Post('bulk')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
-  bulkUpsert(@Req() req: any, @Body() dto: BulkUpsertSettingsDto) {
-    return this.appSettingsService.bulkUpsert(
+  async bulkUpsert(@Req() req: any, @Body() dto: BulkUpsertSettingsDto) {
+    const result = await this.appSettingsService.bulkUpsert(
       req.appInfo.id,
       dto,
       req.user?.id,
       req.ip,
     );
+    this.reportThemeService.invalidate(req.appInfo.id);
+    return result;
   }
 
   @Delete(':key')

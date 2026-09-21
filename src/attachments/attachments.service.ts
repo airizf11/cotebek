@@ -4,6 +4,7 @@ import {
   Inject,
   NotFoundException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { DRIZZLE } from 'src/database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
@@ -15,6 +16,7 @@ import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
 
 @Injectable()
 export class AttachmentsService {
+  private readonly logger = new Logger(AttachmentsService.name);
   constructor(
     @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
     private readonly auditService: AuditService,
@@ -140,7 +142,17 @@ export class AttachmentsService {
     await this.db
       .delete(schema.attachments)
       .where(eq(schema.attachments.id, id));
-    fs.unlink(attachment.storagePath, () => {});
+    // V1
+    // fs.unlink(attachment.storagePath, () => {});
+    // V2
+    fs.unlink(attachment.storagePath, (err) => {
+      if (err) {
+        this.logger.error(
+          `Failed to delete file from disk: ${attachment.storagePath}`,
+          err.stack,
+        );
+      }
+    });
 
     await this.auditService.log({
       appId,

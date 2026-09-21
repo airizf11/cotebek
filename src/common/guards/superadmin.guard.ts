@@ -5,13 +5,16 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class SuperadminGuard implements CanActivate {
+  constructor(private config: ConfigService) {}
+
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest();
     const email = request.user?.email;
-    const allowedEmails = (process.env.SUPERADMIN_EMAILS ?? '')
+    const allowedEmails = (this.config.get<string>('SUPERADMIN_EMAILS') ?? '')
       .split(',')
       .map((e) => e.trim());
 

@@ -26,6 +26,11 @@ export const SETTINGS_KEYS = {
 
   // Dashboard
   DASHBOARD_WINDOW_DAYS: 'dashboard_window_days',
+
+  // Agent / Integrasi AI
+  HERMES_WEBHOOK_URL: 'hermes_webhook_url',
+  HERMES_WEBHOOK_SECRET: 'hermes_webhook_secret',
+  HERMES_WEBHOOK_ENABLED: 'hermes_webhook_enabled',
 } as const;
 
 export type SettingsKey = (typeof SETTINGS_KEYS)[keyof typeof SETTINGS_KEYS];

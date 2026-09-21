@@ -10,6 +10,7 @@ import { ReportsExcelService } from './reports-excel.service';
 import { ReportsPdfService } from './reports-pdf.service';
 import { StaffActivityReportsService } from './staff-activity-reports.service';
 import { CustomersModule } from 'src/customers/customers.module';
+import { OrderDurationReportsService } from './order-duration-reports.service';
 
 @Module({
   imports: [AuthModule, AppSettingsModule, CustomersModule],
@@ -19,8 +20,10 @@ import { CustomersModule } from 'src/customers/customers.module';
     TransactionsReportsService,
     NetProfitService,
     StaffActivityReportsService,
+    OrderDurationReportsService,
     ReportsExcelService,
     ReportsPdfService,
   ],
+  exports: [OrdersReportsService],
 })
 export class ReportsModule {}

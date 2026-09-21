@@ -10,9 +10,19 @@ import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import { eq, gte, lte, and, desc, count, sum, isNull } from 'drizzle-orm';
+import {
+  eq,
+  gte,
+  lte,
+  and,
+  desc,
+  count,
+  sum,
+  isNull,
+  ilike,
+} from 'drizzle-orm';
 import { AuditService } from 'src/common/services/audit.service';
-import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
+import { APP_ROLES, AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
 import { PaginationDto } from 'src/common/dto/pagination.dto';
 import { paginate } from 'src/common/utils/paginate.util';
 import { generateDocNumber } from 'src/common/utils/doc-number.util';
@@ -119,6 +129,16 @@ export class TransactionsService {
       teamMemberId = dto.teamMemberId;
     }
 
+    // sumItem validet
+    if (dto.items && dto.items.length > 0) {
+      const itemsSubtotal = dto.items.reduce((sum, i) => sum + i.subtotal, 0);
+      if (Math.abs(itemsSubtotal - dto.amount) > 0.01) {
+        throw new BadRequestException(
+          `Amount mismatch: items sum to ${itemsSubtotal} but amount is ${dto.amount}.`,
+        );
+      }
+    }
+
     // Membungkus generate nomor dokumen dan insert ke dalam satu transaksi database
     const { record: newTx, txNumber } = await this.db.transaction(
       async (tx) => {
@@ -149,6 +169,7 @@ export class TransactionsService {
             description: dto.description,
             txNumber,
             teamMemberId,
+            handledBy: userId ?? null,
             metadata: dto.metadata, // Catatan JSON bebas
             createdAt: dto.transactionDate
               ? new Date(dto.transactionDate)
@@ -260,6 +281,10 @@ export class TransactionsService {
     startDate?: string,
     endDate?: string,
     type?: string,
+    category?: string,
+    search?: string,
+    requestingUserId?: string | null,
+    requestingUserRole?: string,
   ) {
     const { page = 1, limit = 20, offset } = pagination;
 
@@ -297,6 +322,41 @@ export class TransactionsService {
 
     if (type === 'IN' || type === 'OUT') {
       filters.push(eq(schema.transactions.type, type as any));
+    }
+
+    if (category) {
+      filters.push(eq(schema.transactions.category, category as any));
+    }
+
+    if (search) {
+      filters.push(ilike(schema.transactions.description, `%${search}%`));
+    }
+
+    if (requestingUserRole === APP_ROLES.STAFF) {
+      // V1
+      /* const ownTeamMember = await this.db
+        .select({ id: schema.teamMembers.id })
+        .from(schema.teamMembers)
+        .where(
+          and(
+            eq(schema.teamMembers.appId, appId),
+            eq(schema.teamMembers.userId, requestingUserId ?? ''),
+          ),
+        )
+        .limit(1);
+
+      if (!ownTeamMember[0]) {
+        return {
+          message: 'Cash flow history successfully retrieved.',
+          summary: { totalIn: 0, totalOut: 0, balance: 0 },
+          ...paginate([], 0, page, limit),
+        };
+      }
+
+      filters.push(eq(schema.transactions.teamMemberId, ownTeamMember[0].id)); */
+
+      // V2
+      filters.push(eq(schema.transactions.handledBy, requestingUserId ?? ''));
     }
 
     const [result, [{ total }], summaryRows] = await Promise.all([
@@ -419,8 +479,30 @@ export class TransactionsService {
 
   async findOne(appId: string, id: string) {
     const record = await this.db
-      .select()
+      .select({
+        id: schema.transactions.id,
+        appId: schema.transactions.appId,
+        txNumber: schema.transactions.txNumber,
+        type: schema.transactions.type,
+        category: schema.transactions.category,
+        amount: schema.transactions.amount,
+        fee: schema.transactions.fee,
+        paymentMethod: schema.transactions.paymentMethod,
+        paymentStatus: schema.transactions.paymentStatus,
+        paidAt: schema.transactions.paidAt,
+        dueDate: schema.transactions.dueDate,
+        teamMemberId: schema.transactions.teamMemberId,
+        teamMemberName: schema.teamMembers.name,
+        description: schema.transactions.description,
+        referenceId: schema.transactions.referenceId,
+        metadata: schema.transactions.metadata,
+        createdAt: schema.transactions.createdAt,
+      })
       .from(schema.transactions)
+      .leftJoin(
+        schema.teamMembers,
+        eq(schema.transactions.teamMemberId, schema.teamMembers.id),
+      )
       .where(
         and(
           eq(schema.transactions.id, id),

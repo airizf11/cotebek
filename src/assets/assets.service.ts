@@ -56,14 +56,15 @@ export class AssetsService {
     return { message: 'Asset successfully recorded.', data: row };
   }
 
-  findAll(appId: string) {
-    return this.db
+  async findAll(appId: string) {
+    const rows = await this.db
       .select()
       .from(schema.assets)
       .where(
         and(eq(schema.assets.appId, appId), isNull(schema.assets.deletedAt)),
       )
       .orderBy(desc(schema.assets.purchaseDate));
+    return { message: 'Assets successfully retrieved.', data: rows };
   }
 
   async delete(

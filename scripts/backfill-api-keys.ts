@@ -22,20 +22,37 @@ async function main() {
   for (const app of apps) {
     // 1. Migrasi apiKey lama (kalau ada) ke tabel api_keys, hashed
     if (app.apiKey) {
-      await db.insert(schema.apiKeys).values({
+      /* await db.insert(schema.apiKeys).values({
         appId: app.id,
         label: 'legacy-migrated',
         keyHash: hashApiKey(app.apiKey),
         keyPrefix: app.apiKey.slice(0, 12),
         isActive: true,
       });
-      keysBackfilled++;
+      keysBackfilled++; */
+
+      const result = await db
+        .insert(schema.apiKeys)
+        .values({
+          appId: app.id,
+          label: 'legacy-migrated',
+          keyHash: hashApiKey(app.apiKey),
+          keyPrefix: app.apiKey.slice(0, 12),
+          isActive: true,
+        })
+        .onConflictDoNothing({ target: schema.apiKeys.keyHash })
+        .returning({ id: schema.apiKeys.id });
+
+      if (result.length > 0) {
+        keysBackfilled++;
+      }
     }
 
     // 2. Generate joinCode kalau belum ada (unique, retry kalau tabrakan)
     if (!app.joinCode) {
       let code = generateJoinCode();
       let attempts = 0;
+      let isUpdated = false;
       while (attempts < 5) {
         try {
           const [updated] = await db
@@ -43,7 +60,10 @@ async function main() {
             .set({ joinCode: code })
             .where(eq(schema.apps.id, app.id))
             .returning({ id: schema.apps.id });
-          if (updated) break;
+          if (updated) {
+            isUpdated = true;
+            break;
+          }
         } catch (err: any) {
           if (err.code === '23505') {
             code = generateJoinCode();
@@ -53,7 +73,9 @@ async function main() {
           throw err;
         }
       }
-      joinCodesBackfilled++;
+      if (isUpdated) {
+        joinCodesBackfilled++;
+      }
     }
   }
 

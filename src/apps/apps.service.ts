@@ -11,7 +11,6 @@ import { CreateAppDto } from './dto/create-app.dto';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import * as crypto from 'crypto';
 import { eq, and, count } from 'drizzle-orm';
 import {
   APP_ROLES,

@@ -28,6 +28,9 @@ import { HealthModule } from './health/health.module';
 import { ApiKeysModule } from './api-keys/api-keys.module';
 import { RoleMapModule } from './admin-tools/role-map.module';
 import { AssetsModule } from './assets/assets.module';
+import { PlatformStatsModule } from './platform-stats/platform-stats.module';
+import { NotificationChannelsModule } from './notification-channels/notification-channels.module';
+import { AgentModule } from './agent/agent.module';
 
 @Module({
   imports: [
@@ -72,6 +75,9 @@ import { AssetsModule } from './assets/assets.module';
     ApiKeysModule,
     RoleMapModule,
     AssetsModule,
+    PlatformStatsModule,
+    NotificationChannelsModule,
+    AgentModule,
   ],
   controllers: [AppController],
   providers: [

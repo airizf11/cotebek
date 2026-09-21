@@ -51,6 +51,7 @@ export class DualAuthGuard implements CanActivate {
         keyLabel: schema.apiKeys.label,
         keyActive: schema.apiKeys.isActive,
         keyRevokedAt: schema.apiKeys.revokedAt,
+        keyRole: schema.apiKeys.role,
         app: schema.apps,
       })
       .from(schema.apiKeys)
@@ -75,7 +76,12 @@ export class DualAuthGuard implements CanActivate {
       .catch(() => undefined);
 
     request.appInfo = row.app;
-    request.apiKeyInfo = { id: row.keyId, label: row.keyLabel };
+    // request.apiKeyInfo = { id: row.keyId, label: row.keyLabel };
+    request.apiKeyInfo = {
+      id: row.keyId,
+      label: row.keyLabel,
+      role: row.keyRole,
+    };
 
     // --- Step 2: Validate JWT (optional) ---
     const authHeader = request.headers['authorization'];

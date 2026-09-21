@@ -9,10 +9,15 @@ import { eq, and, inArray, sql } from 'drizzle-orm';
 import { AuditService } from 'src/common/services/audit.service';
 import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
 
+function isSecretSettingKey(key: string): boolean {
+  return /secret|password|token/i.test(key);
+}
+
 @Injectable()
 export class AppSettingsService {
   constructor(
     @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+    // @Inject(forwardRef(() => AuditService))
     private auditService: AuditService,
   ) {}
 
@@ -25,7 +30,7 @@ export class AppSettingsService {
 
     // Convert array → { key: value } map untuk easy consumption di frontend
     const settingsMap = rows.reduce<Record<string, unknown>>((acc, row) => {
-      acc[row.key] = row.value;
+      acc[row.key] = isSecretSettingKey(row.key) ? !!row.value : row.value;
       return acc;
     }, {});
 
@@ -52,7 +57,10 @@ export class AppSettingsService {
 
     return {
       message: 'Setting successfully retrieved.',
-      data: { key: row[0].key, value: row[0].value },
+      data: {
+        key: row[0].key,
+        value: isSecretSettingKey(row[0].key) ? !!row[0].value : row[0].value,
+      },
     };
   }
 

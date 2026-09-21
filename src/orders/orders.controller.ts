@@ -120,6 +120,15 @@ export class OrdersController {
     return this.ordersService.getReceiptData(req.appInfo.id, id);
   }
 
+  @Get(':id/timeline')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Get status transition timeline for an order' })
+  @ApiResponse({ status: 200, description: 'Order timeline retrieved.' })
+  @ApiResponse({ status: 404, description: 'Order not found.' })
+  getStatusTimeline(@Req() req: any, @Param('id') id: string) {
+    return this.ordersService.getStatusTimeline(req.appInfo.id, id);
+  }
+
   @Get(':id')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
   @ApiOperation({ summary: 'Get order detail with items' })
@@ -161,6 +170,7 @@ export class OrdersController {
       req.appInfo.id,
       id,
       dto.paymentMethod,
+      dto.teamMemberId,
       req.user?.id,
       req.ip,
     );

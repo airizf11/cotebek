@@ -4,6 +4,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { AuthService } from './auth.service';
 import { ConfigService } from '@nestjs/config';
 import { isProduction } from 'src/common/utils/env.util';
+import { APP_TIMEZONE } from 'src/common/utils/timezone.util';
 
 @Injectable()
 export class TokenCleanupService {
@@ -14,7 +15,7 @@ export class TokenCleanupService {
     private config: ConfigService,
   ) {}
 
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT, { timeZone: APP_TIMEZONE })
   async handleCleanup() {
     if (!isProduction(this.config)) {
       this.logger.debug('Skipping cleanup — not running in production.');

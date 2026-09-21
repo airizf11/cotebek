@@ -29,6 +29,8 @@ export class ReportThemeService {
       businessName: str(raw.business_name),
       businessType: str(raw.business_type),
       primaryColor: str(raw.primary_color),
+      uiColor: str(raw.ui_theme_color),
+      uiThemePreset: str(raw.ui_theme_preset),
       phone: str(raw.business_phone),
       websiteUrl: str(raw.website_url),
       receiptFooter: str(raw.receipt_footer),

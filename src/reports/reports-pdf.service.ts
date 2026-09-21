@@ -35,6 +35,7 @@ type TrendPoint = {
   date: string;
   revenue: number;
   profit: number;
+  orderCount: number;
 };
 
 type PaymentMethodStat = {
@@ -72,6 +73,11 @@ type ReportData = {
   promo: PromoBudget;
   netProfit: NetProfit;
   expenseByCategory: ExpenseByCategory[];
+  topExpenses: {
+    description: string | null;
+    txNumber: string | null;
+    amount: number;
+  }[];
 };
 
 @Injectable()
@@ -104,6 +110,7 @@ export class ReportsPdfService {
       promoRes,
       netProfitRes,
       expenseRes,
+      transactionDetailRes,
     ] = await Promise.all([
       this.ordersReportsService.getSummary(appId, qs.startDate, qs.endDate),
 
@@ -126,7 +133,18 @@ export class ReportsPdfService {
         qs.startDate,
         qs.endDate,
       ),
+
+      this.transactionsReportsService.getTransactionDetail(
+        appId,
+        qs.startDate,
+        qs.endDate,
+      ),
     ]);
+
+    const topExpenses = transactionDetailRes.data
+      .filter((t: any) => t.type === 'OUT')
+      .sort((a: any, b: any) => b.amount - a.amount)
+      .slice(0, 10);
 
     const data: ReportData = {
       summary: summaryRes.data,
@@ -136,6 +154,7 @@ export class ReportsPdfService {
       promo: promoRes.data,
       netProfit: netProfitRes.data,
       expenseByCategory: expenseRes.data,
+      topExpenses,
     };
 
     return this.buildPdf(data, theme, startDate, endDate);
@@ -1012,8 +1031,90 @@ export class ReportsPdfService {
         });
       }
 
+      // Chart kedua — jumlah order, terpisah dari omzet (beda skala, jangan digabung)
+      doc.y = 355;
+
+      drawText('JUMLAH ORDER HARIAN', 48, doc.y, {
+        size: 8,
+        color: C.muted,
+        font: 'Helvetica-Bold',
+      });
+
+      roundedRect(48, doc.y + 18, 499, 130, 12);
+
+      if (trend.length === 0) {
+        drawText('Belum ada data order.', 68, doc.y + 65, {
+          size: 9,
+          color: C.muted,
+        });
+      } else {
+        const ocChartX = 68;
+        const ocChartY = doc.y + 32;
+        const ocChartWidth = 455;
+        const ocChartHeight = 70;
+
+        const maxOrders = Math.max(1, ...trend.map((t) => t.orderCount));
+
+        const visibleOrders =
+          trend.length > 15
+            ? trend.filter((_, i) => i % Math.ceil(trend.length / 15) === 0)
+            : trend;
+
+        const ocBarGap = 5;
+        const ocBarWidth = Math.max(
+          5,
+          (ocChartWidth - ocBarGap * visibleOrders.length) /
+            Math.max(1, visibleOrders.length),
+        );
+
+        visibleOrders.forEach((item, index) => {
+          const height =
+            item.orderCount === 0
+              ? 2
+              : Math.max(3, (item.orderCount / maxOrders) * ocChartHeight);
+          const x = ocChartX + index * (ocBarWidth + ocBarGap);
+          const y = ocChartY + ocChartHeight - height;
+
+          doc.roundedRect(x, y, ocBarWidth, height, 2).fill(C.purple);
+
+          if (item.orderCount > 0 && ocBarWidth > 12) {
+            drawText(String(item.orderCount), x - 4, y - 11, {
+              size: 6.5,
+              color: C.purple,
+              font: 'Helvetica-Bold',
+              width: ocBarWidth + 8,
+              align: 'center',
+            });
+          }
+
+          if (
+            index === 0 ||
+            index === visibleOrders.length - 1 ||
+            index % 3 === 0
+          ) {
+            drawText(
+              formatShortDate(item.date),
+              x - 8,
+              ocChartY + ocChartHeight + 8,
+              {
+                size: 6.5,
+                color: C.muted,
+                width: ocBarWidth + 16,
+                align: 'center',
+              },
+            );
+          }
+        });
+      }
+
       // Top items
-      doc.y = 370;
+      addPage();
+
+      sectionTitle(
+        '03',
+        'Sales Performance',
+        'Lanjutan — item/layanan terlaris pada periode ini.',
+      );
 
       drawText('ITEM TERLARIS', 48, doc.y, {
         size: 8,
@@ -1183,22 +1284,28 @@ export class ReportsPdfService {
         'Distribusi pengeluaran berdasarkan kategori transaksi.',
       );
 
-      if (data.expenseByCategory.length === 0) {
-        roundedRect(48, 125, 499, 100, 12);
+      let ey = 125;
 
-        drawText('Belum ada catatan pengeluaran pada periode ini.', 68, 165, {
-          size: 9,
-          color: C.muted,
-          width: 460,
-          align: 'center',
-        });
+      if (data.expenseByCategory.length === 0) {
+        roundedRect(48, ey, 499, 100, 12);
+
+        drawText(
+          'Belum ada catatan pengeluaran pada periode ini.',
+          68,
+          ey + 40,
+          {
+            size: 9,
+            color: C.muted,
+            width: 460,
+            align: 'center',
+          },
+        );
+        ey += 110;
       } else {
         const maxExpense = Math.max(
           1,
           ...data.expenseByCategory.map((x) => x.total),
         );
-
-        let ey = 125;
 
         data.expenseByCategory.forEach((expense, index) => {
           if (ey > 690) {
@@ -1266,6 +1373,78 @@ export class ReportsPdfService {
 
           ey += 86;
         });
+      }
+
+      // - TOP PENGELUARAN INDIVIDUAL ---
+      if (data.topExpenses.length > 0) {
+        if (ey > 550) {
+          addPage();
+          sectionTitle(
+            '05',
+            'Expense Analysis',
+            'Lanjutan — pengeluaran individual terbesar.',
+          );
+          ey = 125;
+        } else {
+          ey += 20;
+        }
+
+        drawText('TOP PENGELUARAN INDIVIDUAL', 48, ey, {
+          size: 8,
+          color: C.muted,
+          font: 'Helvetica-Bold',
+        });
+        ey += 22;
+
+        const maxExpenseAmount = Math.max(
+          1,
+          ...data.topExpenses.map((e) => e.amount),
+        );
+
+        data.topExpenses.forEach((tx, index) => {
+          const rank = index + 1;
+
+          drawText(String(rank).padStart(2, '0'), 48, ey + 4, {
+            size: 8,
+            color: rank <= 3 ? C.gold : C.muted,
+            font: 'Helvetica-Bold',
+            width: 24,
+          });
+          drawText(
+            truncate(tx.description || tx.txNumber || '-', 28),
+            82,
+            ey + 4,
+            {
+              size: 8.5,
+              color: C.text,
+              font: rank <= 3 ? 'Helvetica-Bold' : 'Helvetica',
+              width: 175,
+            },
+          );
+          progressBar(
+            265,
+            ey + 5,
+            190,
+            (tx.amount / maxExpenseAmount) * 100,
+            C.pink,
+          );
+          drawText(money(tx.amount), 462, ey + 4, {
+            size: 8,
+            color: C.pink,
+            font: 'Helvetica-Bold',
+            width: 53,
+            align: 'right',
+          });
+
+          ey += 25;
+        });
+
+        drawText(
+          'Untuk rincian lengkap seluruh transaksi pada periode ini, unduh laporan dalam format Excel.',
+          48,
+          ey + 10,
+          { size: 7.5, color: C.muted, width: 460 },
+        );
       }
 
       /*

@@ -1,0 +1,4 @@
+ALTER TYPE "public"."audit_action" ADD VALUE 'CREATE_APP_SUBMISSION' BEFORE 'CREATE_TRANSACTION';--> statement-breakpoint
+ALTER TYPE "public"."audit_action" ADD VALUE 'APPROVE_APP_SUBMISSION' BEFORE 'CREATE_TRANSACTION';--> statement-breakpoint
+ALTER TYPE "public"."audit_action" ADD VALUE 'REJECT_APP_SUBMISSION' BEFORE 'CREATE_TRANSACTION';--> statement-breakpoint
+ALTER TYPE "public"."audit_action" ADD VALUE 'UPDATE_APP_SUBMISSION' BEFORE 'CREATE_TRANSACTION';

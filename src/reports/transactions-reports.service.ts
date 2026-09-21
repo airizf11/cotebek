@@ -16,12 +16,13 @@ import {
   sql,
   isNull,
 } from 'drizzle-orm';
+import { buildWibDateFilters } from 'src/common/utils/timezone.util';
 
 @Injectable()
 export class TransactionsReportsService {
   constructor(@Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>) {}
 
-  private buildDateFilters(
+  /* private buildDateFilters(
     // column: any,
     column: Parameters<typeof gte>[0],
     startDate?: string,
@@ -31,7 +32,7 @@ export class TransactionsReportsService {
 
     // V1
     /* if (startDate) filters.push(gte(column, new Date(startDate)));
-    if (endDate) filters.push(lte(column, new Date(endDate + 'T23:59:59'))); */
+    if (endDate) filters.push(lte(column, new Date(endDate + 'T23:59:59')));
 
     // V2 (ntah mana yang ok std)
     if (startDate) {
@@ -41,6 +42,37 @@ export class TransactionsReportsService {
       filters.push(lte(column, new Date(`${endDate}T23:59:59.999+07:00`)));
     }
     return filters;
+  } */
+
+  async getTransactionDetail(
+    appId: string,
+    startDate?: string,
+    endDate?: string,
+  ) {
+    const filters = [
+      eq(schema.transactions.appId, appId),
+      isNull(schema.transactions.deletedAt),
+      ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
+    ];
+
+    const rows = await this.db
+      .select({
+        txNumber: schema.transactions.txNumber,
+        type: schema.transactions.type,
+        category: schema.transactions.category,
+        amount: schema.transactions.amount,
+        description: schema.transactions.description,
+        paymentMethod: schema.transactions.paymentMethod,
+        createdAt: schema.transactions.createdAt,
+      })
+      .from(schema.transactions)
+      .where(and(...filters))
+      .orderBy(schema.transactions.createdAt);
+
+    return {
+      message: 'Transaction detail successfully retrieved.',
+      data: rows.map((r) => ({ ...r, amount: Number(r.amount) })),
+    };
   }
 
   async getExpenseSummary(appId: string, startDate?: string, endDate?: string) {
@@ -51,11 +83,7 @@ export class TransactionsReportsService {
       ne(schema.transactions.category, 'ADJUSTMENT'),
       ne(schema.transactions.category, 'CAPEX'),
       isNull(schema.transactions.deletedAt), // del filtered
-      ...this.buildDateFilters(
-        schema.transactions.createdAt,
-        startDate,
-        endDate,
-      ),
+      ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
 
     const result = await this.db
@@ -88,11 +116,7 @@ export class TransactionsReportsService {
       eq(schema.transactions.paymentStatus, 'PAID'),
       ne(schema.transactions.category, 'ADJUSTMENT'),
       isNull(schema.transactions.deletedAt), // del filtered
-      ...this.buildDateFilters(
-        schema.transactions.createdAt,
-        startDate,
-        endDate,
-      ),
+      ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
 
     const result = await this.db
@@ -127,11 +151,7 @@ export class TransactionsReportsService {
       eq(schema.transactions.paymentStatus, 'PAID'),
       ne(schema.transactions.category, 'ADJUSTMENT'),
       isNull(schema.transactions.deletedAt), // del filtered
-      ...this.buildDateFilters(
-        schema.transactions.createdAt,
-        startDate,
-        endDate,
-      ),
+      ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
 
     const result = await this.db
@@ -161,11 +181,7 @@ export class TransactionsReportsService {
       eq(schema.transactions.paymentStatus, 'PAID'),
       ne(schema.transactions.category, 'ADJUSTMENT'),
       isNull(schema.transactions.deletedAt), // del filtered
-      ...this.buildDateFilters(
-        schema.transactions.createdAt,
-        startDate,
-        endDate,
-      ),
+      ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
 
     const dateFormatted = sql<string>`TO_CHAR(${schema.transactions.createdAt}, 'YYYY-MM-DD')`;
@@ -206,11 +222,7 @@ export class TransactionsReportsService {
       eq(schema.transactions.appId, appId),
       eq(schema.transactions.category, 'ADJUSTMENT'),
       isNull(schema.transactions.deletedAt), // del filtered
-      ...this.buildDateFilters(
-        schema.transactions.createdAt,
-        startDate,
-        endDate,
-      ),
+      ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
 
     const rows = await this.db

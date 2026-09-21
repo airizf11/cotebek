@@ -102,9 +102,30 @@ export class CustomersService {
   }
 
   async findAll(appId: string, query: QueryCustomerDto) {
-    const { page = 1, limit = 20, offset, search, city, district, tag } = query;
+    // const { page = 1, limit = 20, offset, search, city, district, tag } = query;
+    const {
+      page = 1,
+      limit = 20,
+      offset,
+      search,
+      nameStartsWith,
+      gender,
+      city,
+      district,
+      tag,
+      sortBy = 'name_asc',
+    } = query;
 
     const filters = [eq(schema.customers.appId, appId)];
+
+    if (gender) {
+      filters.push(eq(schema.customers.gender, gender));
+    }
+
+    let sortOrder = sql`${schema.customers.name} ASC`;
+    if (sortBy === 'name_desc') sortOrder = sql`${schema.customers.name} DESC`;
+    if (sortBy === 'created_at_desc')
+      sortOrder = sql`${schema.customers.createdAt} DESC`;
 
     // Search by name or phone
     if (search) {
@@ -114,6 +135,11 @@ export class CustomersService {
           ilike(schema.customers.phone, `%${search}%`),
         ) as any,
       );
+    }
+
+    // awalan
+    if (nameStartsWith) {
+      filters.push(ilike(schema.customers.name, `${nameStartsWith}%`));
     }
 
     if (city) filters.push(ilike(schema.customers.city, `%${city}%`));
@@ -134,7 +160,8 @@ export class CustomersService {
         .where(and(...filters))
         .limit(limit)
         .offset(offset)
-        .orderBy(schema.customers.name),
+        // .orderBy(schema.customers.name),
+        .orderBy(sortOrder),
 
       this.db
         .select({ total: count() })

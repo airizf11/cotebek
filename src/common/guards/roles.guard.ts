@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
-import { AppRole } from '../constants/enums.constant';
+import { APP_ROLES, AppRole } from '../constants/enums.constant';
 import { DRIZZLE } from '../../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../../database/schema';
@@ -34,6 +34,7 @@ export class RolesGuard implements CanActivate {
     const request = context.switchToHttp().getRequest();
     const user = request.user;
     const appInfo = request.appInfo;
+    const apiKeyRole = request.apiKeyInfo?.role as AppRole | undefined;
 
     // V1
     // Ada @Roles() tapi tidak ada appInfo → endpoint ini tidak butuh
@@ -46,6 +47,28 @@ export class RolesGuard implements CanActivate {
         'This action requires an active app context.',
       );
     }
+
+    // Agent key (mis. Hermes): role nempel di key itu sendiri, gak butuh user/session.
+    // Hard-block: cuma GET, dan cuma ke endpoint yang minimal STAFF udah bisa baca.
+    if (apiKeyRole === APP_ROLES.AGENT) {
+      if (request.method !== 'GET') {
+        throw new ForbiddenException('Agent key ini read-only.');
+      }
+      const readableByAgent =
+        requiredRoles.includes(APP_ROLES.STAFF) ||
+        requiredRoles.includes(APP_ROLES.ADMIN);
+      if (!readableByAgent) {
+        throw new ForbiddenException(
+          `Access denied. Required role: ${requiredRoles.join(' or ')}.`,
+        );
+      }
+      return true;
+    }
+
+    /* if (apiKeyRole === APP_ROLES.WORKER) {
+      // misal: worker cuma boleh nulis ke 1-2 endpoint spesifik (bukan baca luas
+      // kayak agent) -- logic-nya beda total, define sesuai kebutuhan aslinya nanti.
+    } */
 
     // Ada @Roles() dan ada appInfo → user wajib login
     if (!user?.id) {

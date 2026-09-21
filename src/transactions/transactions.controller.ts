@@ -74,9 +74,10 @@ export class TransactionsController {
   } */
 
   @Get()
-  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
   @ApiOperation({
-    summary: 'Get cash flow history with summary (Owner/Admin only)',
+    summary:
+      'Get cash flow history with summary (Staff sees only their own entries)',
   })
   @ApiResponse({ status: 200, description: 'Transactions retrieved.' })
   findAll(
@@ -89,6 +90,10 @@ export class TransactionsController {
       query.startDate,
       query.endDate,
       query.type,
+      query.category,
+      query.search,
+      req.user?.id,
+      req.user?.role,
     );
   }
 

@@ -5,6 +5,10 @@ import { OrderStatus } from 'src/common/constants/enums.constant';
 
 export class QueryOrderDto extends PaginationDto {
   @IsOptional()
+  @IsString()
+  search?: string;
+
+  @IsOptional()
   @IsEnum(OrderStatus)
   status?: OrderStatus;
 

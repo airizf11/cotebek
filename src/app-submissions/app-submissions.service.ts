@@ -14,13 +14,26 @@ import * as crypto from 'crypto';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { RejectSubmissionDto } from './dto/reject-submission.dto';
 import { ApproveSubmissionDto } from './dto/approve-submission.dto';
-import { APP_ROLES, JOIN_STATUS } from 'src/common/constants/enums.constant';
+import {
+  APP_ROLES,
+  AUDIT_ACTIONS,
+  JOIN_STATUS,
+} from 'src/common/constants/enums.constant';
+import { AuditService } from 'src/common/services/audit.service';
+import { generateApiKey } from 'src/common/utils/api-key.util';
 
 @Injectable()
 export class AppSubmissionsService {
-  constructor(@Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>) {}
+  constructor(
+    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+    private auditService: AuditService,
+  ) {}
 
-  async create(userId: string, dto: CreateSubmissionDto) {
+  async create(
+    userId: string,
+    dto: CreateSubmissionDto,
+    ipAddress?: string | null,
+  ) {
     const existingOwnership = await this.db
       .select({ id: schema.userApps.id })
       .from(schema.userApps)
@@ -63,6 +76,20 @@ export class AppSubmissionsService {
       })
       .returning();
 
+    await this.auditService.log({
+      appId: null,
+      userId,
+      action: AUDIT_ACTIONS.CREATE_APP_SUBMISSION,
+      entity: 'appSubmissions',
+      entityId: created[0].id,
+      before: null,
+      after: {
+        businessName: dto.businessName,
+        businessType: dto.businessType,
+      },
+      ipAddress: ipAddress ?? null,
+    });
+
     return {
       message: 'Submission received. Waiting for approval.',
       data: created[0],
@@ -104,6 +131,7 @@ export class AppSubmissionsService {
     submissionId: string,
     reviewerId: string,
     dto: ApproveSubmissionDto,
+    ipAddress?: string | null,
   ) {
     const submission = await this.db
       .select()
@@ -116,23 +144,32 @@ export class AppSubmissionsService {
       throw new BadRequestException('Submission already reviewed.');
 
     const s = submission[0];
-    const generatedApiKey = 'app_' + crypto.randomBytes(16).toString('hex');
+
+    // V1
+    // const generatedApiKey = 'app_' + crypto.randomBytes(16).toString('hex');
+    // V2
+    const { rawKey, keyHash, keyPrefix } = generateApiKey();
 
     const result = await this.db.transaction(async (tx) => {
       const newApp = await tx
         .insert(schema.apps)
-        .values({
-          name: s.businessName,
-          apiKey: generatedApiKey,
-        })
+        .values({ name: s.businessName })
         .returning();
 
       const appId = newApp[0].id;
 
+      await tx.insert(schema.apiKeys).values({
+        appId,
+        label: 'default',
+        keyHash,
+        keyPrefix,
+      });
+
       await tx.insert(schema.userApps).values({
         userId: s.userId,
         appId,
-        role: APP_ROLES.ADMIN,
+        // role: APP_ROLES.ADMIN,
+        role: APP_ROLES.OWNER,
         status: JOIN_STATUS.ACTIVE,
       });
 
@@ -170,13 +207,31 @@ export class AppSubmissionsService {
       return newApp[0];
     });
 
-    return { message: 'Submission approved and app created.', data: result };
+    // return { message: 'Submission approved and app created.', data: result };
+
+    await this.auditService.log({
+      appId: result.id,
+      userId: reviewerId,
+      action: AUDIT_ACTIONS.APPROVE_APP_SUBMISSION,
+      entity: 'appSubmissions',
+      entityId: submissionId,
+      before: { status: 'PENDING' },
+      after: { status: 'APPROVED', resultingAppId: result.id },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return {
+      message:
+        'Submission approved and app created. Save the API key now — it will not be shown again.',
+      data: { ...result, apiKey: rawKey },
+    };
   }
 
   async reject(
     submissionId: string,
     reviewerId: string,
     dto: RejectSubmissionDto,
+    ipAddress?: string | null,
   ) {
     const submission = await this.db
       .select()
@@ -198,10 +253,26 @@ export class AppSubmissionsService {
       })
       .where(eq(schema.appSubmissions.id, submissionId));
 
+    await this.auditService.log({
+      appId: null,
+      userId: reviewerId,
+      action: AUDIT_ACTIONS.REJECT_APP_SUBMISSION,
+      entity: 'appSubmissions',
+      entityId: submissionId,
+      before: { status: 'PENDING' },
+      after: { status: 'REJECTED', reason: dto.reason },
+      ipAddress: ipAddress ?? null,
+    });
+
     return { message: 'Submission rejected.' };
   }
 
-  async setAdminUrl(submissionId: string, adminUrl: string) {
+  async setAdminUrl(
+    submissionId: string,
+    adminUrl: string,
+    actorUserId?: string | null,
+    ipAddress?: string | null,
+  ) {
     const submission = await this.db
       .select()
       .from(schema.appSubmissions)
@@ -240,6 +311,17 @@ export class AppSubmissionsService {
         .insert(schema.appSettings)
         .values({ appId, key: 'admin_url', value: adminUrl });
     }
+
+    await this.auditService.log({
+      appId,
+      userId: actorUserId ?? null,
+      action: AUDIT_ACTIONS.UPDATE_APP_SUBMISSION,
+      entity: 'appSettings',
+      entityId: null,
+      before: existing[0] ? { value: existing[0].value } : null,
+      after: { key: 'admin_url', value: adminUrl },
+      ipAddress: ipAddress ?? null,
+    });
 
     return { message: 'Admin URL updated.' };
   }

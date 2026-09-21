@@ -27,7 +27,7 @@ export class AppSubmissionsController {
   @Post()
   @ApiOperation({ summary: 'Submit a self-serve app request' })
   create(@Req() req: any, @Body() dto: CreateSubmissionDto) {
-    return this.appSubmissionsService.create(req.user.id, dto);
+    return this.appSubmissionsService.create(req.user.id, dto, req.ip);
   }
 
   @Get('me')
@@ -53,7 +53,7 @@ export class AppSubmissionsController {
     @Param('id') id: string,
     @Body() dto: ApproveSubmissionDto,
   ) {
-    return this.appSubmissionsService.approve(id, req.user.id, dto);
+    return this.appSubmissionsService.approve(id, req.user.id, dto, req.ip);
   }
 
   @Post(':id/reject')
@@ -64,12 +64,21 @@ export class AppSubmissionsController {
     @Param('id') id: string,
     @Body() dto: RejectSubmissionDto,
   ) {
-    return this.appSubmissionsService.reject(id, req.user.id, dto);
+    return this.appSubmissionsService.reject(id, req.user.id, dto, req.ip);
   }
 
   @Post(':id/admin-url')
   @UseGuards(SuperadminGuard)
-  setAdminUrl(@Param('id') id: string, @Body() dto: SetAdminUrlDto) {
-    return this.appSubmissionsService.setAdminUrl(id, dto.adminUrl);
+  setAdminUrl(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: SetAdminUrlDto,
+  ) {
+    return this.appSubmissionsService.setAdminUrl(
+      id,
+      dto.adminUrl,
+      req.user.id,
+      req.ip,
+    );
   }
 }

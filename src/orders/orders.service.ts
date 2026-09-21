@@ -16,7 +16,18 @@ import * as schema from '../database/schema';
 import { AuditService } from 'src/common/services/audit.service';
 import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
 import { QueryOrderDto } from './dto/query-order.dto';
-import { eq, gte, lte, and, desc, count, sql, ne } from 'drizzle-orm';
+import {
+  eq,
+  gte,
+  lte,
+  and,
+  desc,
+  count,
+  sql,
+  ne,
+  or,
+  ilike,
+} from 'drizzle-orm';
 import { paginate } from 'src/common/utils/paginate.util';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { PromosService } from 'src/promos/promos.service';
@@ -28,6 +39,7 @@ import { AppSettingsService } from 'src/app-settings/app-settings.service';
 import { PushSubscriptionService } from 'src/notifications/push-subscription.service';
 import { PushSenderService } from 'src/notifications/push-sender.service';
 import { SubscribePushDto } from 'src/notifications/dto/subscribe-push.dto';
+import { AgentWebhookService } from 'src/agent/agent-webhook.service';
 
 // Status transition rules
 // V1
@@ -70,7 +82,55 @@ export class OrdersService {
     private appSettingsService: AppSettingsService,
     private pushSubscriptionService: PushSubscriptionService,
     private pushSenderService: PushSenderService,
+    private agentWebhookService: AgentWebhookService,
   ) {}
+
+  private async resolveTeamMemberId(
+    appId: string,
+    teamMemberId: string | undefined,
+    handledBy: string | null | undefined,
+  ): Promise<string | null> {
+    if (!teamMemberId) return null;
+
+    const member = await this.db
+      .select()
+      .from(schema.teamMembers)
+      .where(
+        and(
+          eq(schema.teamMembers.id, teamMemberId),
+          eq(schema.teamMembers.appId, appId),
+        ),
+      )
+      .limit(1);
+
+    if (!member[0]) throw new BadRequestException('Team member not found.');
+
+    let callerRole: string | undefined;
+    if (handledBy) {
+      const roleRow = await this.db
+        .select({ role: schema.userApps.role })
+        .from(schema.userApps)
+        .where(
+          and(
+            eq(schema.userApps.userId, handledBy),
+            eq(schema.userApps.appId, appId),
+          ),
+        )
+        .limit(1);
+      callerRole = roleRow[0]?.role;
+    }
+
+    const isSelf = member[0].userId === handledBy;
+    const isUnlinked = member[0].userId === null;
+
+    if (callerRole === 'STAFF' && !isSelf && !isUnlinked) {
+      throw new ForbiddenException(
+        'Staff can only log entries under their own name or a team member without a linked account.',
+      );
+    }
+
+    return teamMemberId;
+  }
 
   async subscribeToPush(trackingToken: string, dto: SubscribePushDto) {
     const order = await this.db
@@ -169,6 +229,41 @@ export class OrdersService {
         }
 
         teamMemberId = dto.teamMemberId;
+      }
+
+      // upd validet
+      // cust
+      if (dto.customerId) {
+        const customer = await this.db
+          .select({ id: schema.customers.id })
+          .from(schema.customers)
+          .where(
+            and(
+              eq(schema.customers.id, dto.customerId),
+              eq(schema.customers.appId, appId),
+            ),
+          )
+          .limit(1);
+
+        if (!customer[0]) {
+          throw new BadRequestException('Customer not found.');
+        }
+      }
+
+      // sumItem
+      const itemsSubtotal = dto.items.reduce((sum, i) => sum + i.subtotal, 0);
+      if (Math.abs(itemsSubtotal - dto.totalAmount) > 0.01) {
+        throw new BadRequestException(
+          `Total amount mismatch: items sum to ${itemsSubtotal} but totalAmount is ${dto.totalAmount}.`,
+        );
+      }
+
+      // cogs
+      const itemsCogs = dto.items.reduce((sum, i) => sum + i.cogs * i.qty, 0);
+      if (Math.abs(itemsCogs - dto.totalCogs) > 0.01) {
+        throw new BadRequestException(
+          `Total COGS mismatch: items sum to ${itemsCogs} but totalCogs is ${dto.totalCogs}.`,
+        );
       }
 
       const { order: result, orderNumber } = await this.db.transaction(
@@ -305,6 +400,13 @@ export class OrdersService {
         ipAddress: ipAddress ?? null,
       });
 
+      this.agentWebhookService.push(appId, {
+        eventType: AUDIT_ACTIONS.CREATE_ORDER,
+        entity: 'orders',
+        entityId: result.id,
+        after: { orderNumber, totalAmount: dto.totalAmount },
+      });
+
       return { message: 'Order successfully recorded.', data: result };
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -323,6 +425,7 @@ export class OrdersService {
       page = 1,
       limit = 20,
       offset,
+      search,
       status,
       paymentStatus,
       startDate,
@@ -331,10 +434,23 @@ export class OrdersService {
     } = query;
 
     const filters = [eq(schema.orders.appId, appId)];
+
+    if (search) {
+      filters.push(
+        or(
+          ilike(schema.orders.orderNumber, `%${search}%`),
+          ilike(schema.customers.name, `%${search}%`),
+          ilike(schema.customers.phone, `%${search}%`),
+        ) as any,
+      );
+    }
+
     if (status) filters.push(eq(schema.orders.status, status as any));
     if (paymentStatus)
       filters.push(eq(schema.orders.paymentStatus, paymentStatus));
+
     if (customerId) filters.push(eq(schema.orders.customerId, customerId));
+
     if (startDate)
       filters.push(gte(schema.orders.createdAt, new Date(startDate)));
     if (endDate) {
@@ -375,6 +491,10 @@ export class OrdersService {
       this.db
         .select({ total: count() })
         .from(schema.orders)
+        .leftJoin(
+          schema.customers,
+          eq(schema.orders.customerId, schema.customers.id),
+        )
         .where(and(...filters)),
     ]);
 
@@ -464,6 +584,7 @@ export class OrdersService {
     appId: string,
     id: string,
     paymentMethod?: string,
+    teamMemberId?: string,
     userId?: string | null,
     ipAddress?: string | null,
   ) {
@@ -521,15 +642,30 @@ export class OrdersService {
       );
     }
 
+    const resolvedTeamMemberId = await this.resolveTeamMemberId(
+      appId,
+      teamMemberId,
+      userId,
+    );
+
     await this.auditService.log({
       appId,
       userId: userId ?? null,
+      teamMemberId: resolvedTeamMemberId,
       action: AUDIT_ACTIONS.MARK_ORDER_PAID,
       entity: 'orders',
       entityId: id,
       before: { paymentStatus: 'UNPAID' },
       after: { paymentStatus: 'PAID', paymentMethod: finalMethod },
       ipAddress: ipAddress ?? null,
+    });
+
+    this.agentWebhookService.push(appId, {
+      eventType: AUDIT_ACTIONS.MARK_ORDER_PAID,
+      entity: 'orders',
+      entityId: id,
+      before: { paymentStatus: 'UNPAID' },
+      after: { paymentStatus: 'PAID', paymentMethod: finalMethod },
     });
 
     return {
@@ -595,6 +731,19 @@ export class OrdersService {
         finalAmount !== null &&
         Number(finalAmount) > 0
       ) {
+        // Soft-delete transaksi SALES asli — biar gak numpuk lagi di
+        // payment-method/income stats seolah masih order aktif
+        await tx
+          .update(schema.transactions)
+          .set({ deletedAt: new Date() })
+          .where(
+            and(
+              eq(schema.transactions.referenceId, id),
+              eq(schema.transactions.category, 'SALES'),
+              eq(schema.transactions.type, 'IN'),
+            ),
+          );
+
         await this.transactionsService.recordInternal(tx, {
           appId,
           type: 'OUT',
@@ -615,9 +764,16 @@ export class OrdersService {
       );
     }
 
+    const resolvedTeamMemberId = await this.resolveTeamMemberId(
+      appId,
+      dto.teamMemberId,
+      userId,
+    );
+
     await this.auditService.log({
       appId,
       userId: userId ?? null,
+      teamMemberId: resolvedTeamMemberId,
       action: AUDIT_ACTIONS.UPDATE_ORDER_STATUS,
       entity: 'orders',
       entityId: id,
@@ -640,6 +796,14 @@ export class OrdersService {
           this.logger.error('Failed to dispatch push notification', err),
         );
     }
+
+    this.agentWebhookService.push(appId, {
+      eventType: AUDIT_ACTIONS.UPDATE_ORDER_STATUS,
+      entity: 'orders',
+      entityId: id,
+      before: { status: currentStatus },
+      after: { status: dto.status },
+    });
 
     return {
       message: `Order status updated to ${dto.status}.`,
@@ -679,6 +843,72 @@ export class OrdersService {
         ...o,
         totalAmount: Number(o.totalAmount),
       })),
+    };
+  }
+
+  // tambahan di orders.service.ts
+  async getStatusTimeline(appId: string, id: string) {
+    const order = await this.db
+      .select({
+        id: schema.orders.id,
+        orderNumber: schema.orders.orderNumber,
+        status: schema.orders.status,
+        createdAt: schema.orders.createdAt,
+        dueDate: schema.orders.dueDate,
+        assignedTeamMemberName: schema.teamMembers.name,
+      })
+      .from(schema.orders)
+      .leftJoin(
+        schema.teamMembers,
+        eq(schema.orders.teamMemberId, schema.teamMembers.id),
+      )
+      .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Order not found.');
+
+    const history = await this.db
+      .select({
+        before: schema.auditLogs.before,
+        after: schema.auditLogs.after,
+        createdAt: schema.auditLogs.createdAt,
+        userName: schema.users.name,
+        teamMemberName: schema.teamMembers.name,
+      })
+      .from(schema.auditLogs)
+      .leftJoin(schema.users, eq(schema.auditLogs.userId, schema.users.id))
+      .leftJoin(
+        // asumsi teamMemberId gak tercatat langsung di auditLogs -- kalau iya, join ini gak akan match apa2, aman (left join)
+        schema.teamMembers,
+        eq(schema.auditLogs.userId, schema.teamMembers.userId),
+      )
+      .where(
+        and(
+          eq(schema.auditLogs.entity, 'orders'),
+          eq(schema.auditLogs.entityId, id),
+          eq(schema.auditLogs.action, AUDIT_ACTIONS.UPDATE_ORDER_STATUS),
+        ),
+      )
+      .orderBy(schema.auditLogs.createdAt);
+
+    return {
+      message: 'Order status timeline retrieved.',
+      data: {
+        orderNumber: order[0].orderNumber,
+        currentStatus: order[0].status,
+        dueDate: order[0].dueDate,
+        createdAt: order[0].createdAt,
+        assignedTeamMember: order[0].assignedTeamMemberName ?? 'Unassigned',
+        transitions: history.map((h) => ({
+          from: (h.before as any)?.status ?? null,
+          to: (h.after as any)?.status ?? null,
+          // by: h.teamMemberName ?? h.userName ?? 'System/Agent',
+          // loggedBy: h.userName ?? 'System/Agent',
+          executedBy: h.teamMemberName ?? h.userName ?? 'System/Agent',
+          loggedInAs: h.userName ?? null,
+          timestamp: h.createdAt,
+        })),
+      },
     };
   }
 

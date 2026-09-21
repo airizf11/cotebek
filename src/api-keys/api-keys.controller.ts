@@ -31,6 +31,7 @@ export class ApiKeysController {
     return this.apiKeysService.create(
       req.appInfo.id,
       dto.label,
+      dto.role,
       req.user?.id,
       req.ip,
     );

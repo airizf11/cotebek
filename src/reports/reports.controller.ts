@@ -18,6 +18,7 @@ import { StaffActivityReportsService } from './staff-activity-reports.service';
 import { ExportReportQueryDto } from './dto/export-report-query.dto';
 import { CustomersService } from 'src/customers/customers.service';
 import { ReportThemeService } from 'src/app-settings/report-theme.service';
+import { OrderDurationReportsService } from './order-duration-reports.service';
 
 @ApiTags('Reports')
 @ApiSecurity('ApiKey')
@@ -36,6 +37,7 @@ export class ReportsController {
     private readonly staffActivityReportsService: StaffActivityReportsService,
     private readonly customersService: CustomersService,
     private readonly reportThemeService: ReportThemeService,
+    private readonly orderDurationReportsService: OrderDurationReportsService,
   ) {}
 
   @Get('summary')
@@ -175,6 +177,34 @@ export class ReportsController {
     );
   }
 
+  @Get('transaction-detail')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  getTransactionDetail(
+    @Req() request: any,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.transactionsReportsService.getTransactionDetail(
+      request.appInfo.id,
+      startDate,
+      endDate,
+    );
+  }
+
+  @Get('depreciation-detail')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  getDepreciationDetail(
+    @Req() request: any,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.netProfitService.getDepreciationBreakdown(
+      request.appInfo.id,
+      startDate,
+      endDate,
+    );
+  }
+
   @Get('adjustments')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
   getAdjustments(@Req() request: any, @Query() query: ReportQueryDto) {
@@ -193,6 +223,20 @@ export class ReportsController {
     @Query('endDate') endDate?: string,
   ) {
     return this.netProfitService.getNetProfit(
+      request.appInfo.id,
+      startDate,
+      endDate,
+    );
+  }
+
+  @Get('order-duration-anomalies')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  getOrderDurationAnomalies(
+    @Req() request: any,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.orderDurationReportsService.getDurationAnomalies(
       request.appInfo.id,
       startDate,
       endDate,

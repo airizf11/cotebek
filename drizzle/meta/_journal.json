@@ -232,6 +232,34 @@
       "when": 1788848335828,
       "tag": "0032_damp_black_crow",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1789257619927,
+      "tag": "0033_dear_loa",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1789303976303,
+      "tag": "0034_gigantic_chameleon",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1789466480398,
+      "tag": "0035_peaceful_sunfire",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1789809185166,
+      "tag": "0036_living_nightmare",
+      "breakpoints": true
     }
   ]
 }

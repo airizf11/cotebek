@@ -18,6 +18,7 @@ export class ApiKeysService {
   async create(
     appId: string,
     label: string,
+    role?: string | null,
     actorUserId?: string | null,
     ipAddress?: string | null,
   ) {
@@ -25,11 +26,13 @@ export class ApiKeysService {
 
     const [row] = await this.db
       .insert(schema.apiKeys)
-      .values({ appId, label, keyHash, keyPrefix })
+      // .values({ appId, label, keyHash, keyPrefix })
+      .values({ appId, label, keyHash, keyPrefix, role: role ?? null })
       .returning({
         id: schema.apiKeys.id,
         label: schema.apiKeys.label,
         keyPrefix: schema.apiKeys.keyPrefix,
+        role: schema.apiKeys.role,
         createdAt: schema.apiKeys.createdAt,
       });
 
@@ -50,12 +53,13 @@ export class ApiKeysService {
     };
   }
 
-  findAll(appId: string) {
-    return this.db
+  async findAll(appId: string) {
+    const rows = await this.db
       .select({
         id: schema.apiKeys.id,
         label: schema.apiKeys.label,
         keyPrefix: schema.apiKeys.keyPrefix,
+        role: schema.apiKeys.role,
         isActive: schema.apiKeys.isActive,
         lastUsedAt: schema.apiKeys.lastUsedAt,
         revokedAt: schema.apiKeys.revokedAt,
@@ -63,6 +67,7 @@ export class ApiKeysService {
       })
       .from(schema.apiKeys)
       .where(eq(schema.apiKeys.appId, appId));
+    return { message: 'API keys retrieved.', data: rows };
   }
 
   async revoke(

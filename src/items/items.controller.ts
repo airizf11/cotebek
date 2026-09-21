@@ -55,6 +55,7 @@ export class ItemsController {
       req.appInfo.id,
       query,
       query.includeInactive === 'true',
+      query.search,
     );
   }
 

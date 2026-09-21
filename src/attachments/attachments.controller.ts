@@ -27,6 +27,7 @@ import * as path from 'path';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 
 const UPLOAD_ROOT = process.env.ATTACHMENTS_DIR ?? path.resolve('./uploads');
+
 const MAX_FILE_SIZE = 15 * 1024 * 1024;
 const ALLOWED_MIME = [
   'image/jpeg',
@@ -130,6 +131,7 @@ export class AttachmentsController {
     res.set({
       'Content-Type': attachment.mimeType,
       'Content-Disposition': `inline; filename="${attachment.originalName}"`,
+      'X-Content-Type-Options': 'nosniff',
     });
     res.sendFile(attachment.storagePath);
   }

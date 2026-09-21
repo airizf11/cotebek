@@ -10,7 +10,7 @@ import { UpdateItemDto } from './dto/update-item.dto';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import { eq, and, count } from 'drizzle-orm';
+import { eq, and, count, or, ilike } from 'drizzle-orm';
 import { AuditService } from '../common/services/audit.service';
 import { AUDIT_ACTIONS } from '../common/constants/enums.constant';
 import { PaginationDto } from 'src/common/dto/pagination.dto';
@@ -58,12 +58,22 @@ export class ItemsService {
     appId: string,
     pagination: PaginationDto,
     includeInactive?: boolean,
+    search?: string,
   ) {
     // ✅ tambah param
     const { page = 1, limit = 20, offset } = pagination;
 
     const baseFilters = [eq(schema.items.appId, appId)];
     if (!includeInactive) baseFilters.push(eq(schema.items.isActive, true));
+
+    if (search) {
+      baseFilters.push(
+        or(
+          ilike(schema.items.name, `%${search}%`),
+          ilike(schema.items.sku, `%${search}%`),
+        ) as any,
+      );
+    }
 
     const [items, [{ total }]] = await Promise.all([
       this.db

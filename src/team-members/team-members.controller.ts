@@ -7,11 +7,13 @@ import { DualAuthGuard } from '../auth/dual-auth/dual-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { APP_ROLES } from '../common/constants/enums.constant';
+import { SkipThrottle } from '@nestjs/throttler';
 
 @ApiTags('Team Members')
 @ApiSecurity('ApiKey')
 @ApiBearerAuth('JWT')
 @Controller('team-members')
+@SkipThrottle({ strict: true })
 @UseGuards(DualAuthGuard, RolesGuard)
 export class TeamMembersController {
   constructor(private readonly teamMembersService: TeamMembersService) {}

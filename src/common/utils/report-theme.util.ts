@@ -3,6 +3,8 @@ export type ReportThemeInput = {
   businessName?: string | null;
   businessType?: string | null;
   primaryColor?: string | null;
+  uiColor?: string | null;
+  uiThemePreset?: string | null;
   phone?: string | null;
   websiteUrl?: string | null;
   receiptFooter?: string | null;
@@ -112,47 +114,6 @@ function relativeLuminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-export function buildReportTheme(input: ReportThemeInput): ReportTheme {
-  const custom = normalizeHex(input.primaryColor);
-  const primary = custom ?? DEFAULT_PRIMARY;
-
-  let primaryDark: string;
-  let primaryDarkSoft: string;
-  let primarySoft: string;
-
-  if (custom) {
-    const { h, s } = hexToHsl(custom);
-    const sat = Math.min(s, 0.65);
-
-    primaryDark = hslToHex(h, sat, 0.16);
-    primaryDarkSoft = hslToHex(h, sat, 0.22);
-    primarySoft = hslToHex(h, Math.min(s, 0.9), 0.93);
-  } else {
-    primaryDark = '#0A192F';
-    primaryDarkSoft = '#10233D';
-    primarySoft = '#FFF4D6';
-  }
-
-  const onPrimary = relativeLuminance(primary) > 0.4 ? '#0F172A' : '#FFFFFF';
-
-  const footerLine = [input.phone, input.websiteUrl]
-    .map((v) => v?.trim())
-    .filter((v): v is string => !!v)
-    .join(' · ');
-
-  return {
-    businessName: input.businessName?.trim() || 'CoTE System',
-    businessType: input.businessType?.trim() || 'JASA',
-    footerLine,
-    colors: { primary, primarySoft, primaryDark, primaryDarkSoft, onPrimary },
-    ui: custom ? buildUiTheme(custom) : null,
-  };
-}
-
-export function toArgb(hex: string): string {
-  return `FF${hex.replace('#', '')}`.toUpperCase();
-}
-
 export function buildUiTheme(primaryHex: string): UiTheme {
   const { h, s, l } = hexToHsl(primaryHex);
   const sat = Math.min(s, 0.85);
@@ -204,4 +165,273 @@ export function buildUiTheme(primaryHex: string): UiTheme {
       '--sidebar-selected-foreground': shade(0.82, 0.65),
     },
   };
+}
+
+export const UI_THEME_PRESETS: Record<string, UiTheme> = {
+  playful: {
+    light: {
+      '--background': '#fff0f6',
+      '--foreground': '#4a0e2b',
+      '--card': '#ffffff',
+      '--card-foreground': '#4a0e2b',
+      '--primary': '#ec4899',
+      '--primary-foreground': '#ffffff',
+      '--primary-hover': '#db2777',
+      '--primary-active': '#be185d',
+      '--primary-subtle': '#fce7f3',
+      '--secondary': '#fbcfe8',
+      '--secondary-foreground': '#831843',
+      '--muted': '#fdf2f8',
+      '--muted-foreground': '#9d174d',
+      '--accent': '#fce7f3',
+      '--accent-foreground': '#831843',
+      '--border': '#fbcfe8',
+      '--ring': '#ec4899',
+      '--chart-1': '#ec4899',
+      '--chart-2': '#8b5cf6',
+      '--chart-3': '#06b6d4',
+      '--chart-4': '#f59e0b',
+      '--chart-5': '#10b981',
+      '--sidebar': '#fdf2f8',
+      '--sidebar-foreground': '#4a0e2b',
+      '--sidebar-primary': '#ec4899',
+      '--sidebar-primary-foreground': '#ffffff',
+      '--sidebar-accent': '#fbcfe8',
+      '--sidebar-accent-foreground': '#831843',
+      '--sidebar-border': '#fbcfe8',
+      '--sidebar-selected': '#fce7f3',
+      '--sidebar-selected-foreground': '#831843',
+    },
+    dark: {
+      '--background': '#2a0a18',
+      '--foreground': '#fce7f3',
+      '--card': '#3d1226',
+      '--card-foreground': '#fce7f3',
+      '--primary': '#f9a8d4',
+      '--primary-foreground': '#500724',
+      '--primary-hover': '#f472b6',
+      '--primary-active': '#ec4899',
+      '--primary-subtle': '#4a0e2b',
+      '--secondary': '#4a0e2b',
+      '--secondary-foreground': '#fbcfe8',
+      '--muted': '#3d1226',
+      '--muted-foreground': '#f0abcf',
+      '--accent': '#4a0e2b',
+      '--accent-foreground': '#fce7f3',
+      '--border': '#5c1a35',
+      '--ring': '#f9a8d4',
+      '--chart-1': '#f9a8d4',
+      '--chart-2': '#c4b5fd',
+      '--chart-3': '#67e8f9',
+      '--chart-4': '#fcd34d',
+      '--chart-5': '#6ee7b7',
+      '--sidebar': '#22040f',
+      '--sidebar-foreground': '#fce7f3',
+      '--sidebar-primary': '#f9a8d4',
+      '--sidebar-primary-foreground': '#500724',
+      '--sidebar-accent': '#4a0e2b',
+      '--sidebar-accent-foreground': '#fce7f3',
+      '--sidebar-border': '#5c1a35',
+      '--sidebar-selected': '#4a0e2b',
+      '--sidebar-selected-foreground': '#fbcfe8',
+    },
+  },
+  bold: {
+    light: {
+      '--background': '#f5f3ff',
+      '--foreground': '#2e1065',
+      '--card': '#ffffff',
+      '--card-foreground': '#2e1065',
+      '--primary': '#7c3aed',
+      '--primary-foreground': '#ffffff',
+      '--primary-hover': '#6d28d9',
+      '--primary-active': '#5b21b6',
+      '--primary-subtle': '#ede9fe',
+      '--secondary': '#ddd6fe',
+      '--secondary-foreground': '#4c1d95',
+      '--muted': '#f4f2ff',
+      '--muted-foreground': '#5b21b6',
+      '--accent': '#ede9fe',
+      '--accent-foreground': '#4c1d95',
+      '--border': '#ddd6fe',
+      '--ring': '#7c3aed',
+      '--chart-1': '#7c3aed',
+      '--chart-2': '#2563eb',
+      '--chart-3': '#db2777',
+      '--chart-4': '#ea580c',
+      '--chart-5': '#059669',
+      '--sidebar': '#f4f2ff',
+      '--sidebar-foreground': '#2e1065',
+      '--sidebar-primary': '#7c3aed',
+      '--sidebar-primary-foreground': '#ffffff',
+      '--sidebar-accent': '#ddd6fe',
+      '--sidebar-accent-foreground': '#4c1d95',
+      '--sidebar-border': '#ddd6fe',
+      '--sidebar-selected': '#ede9fe',
+      '--sidebar-selected-foreground': '#4c1d95',
+    },
+    dark: {
+      '--background': '#1a0a30',
+      '--foreground': '#ede9fe',
+      '--card': '#281246',
+      '--card-foreground': '#ede9fe',
+      '--primary': '#a78bfa',
+      '--primary-foreground': '#2e1065',
+      '--primary-hover': '#c4b5fd',
+      '--primary-active': '#8b5cf6',
+      '--primary-subtle': '#3b0764',
+      '--secondary': '#3b0764',
+      '--secondary-foreground': '#ddd6fe',
+      '--muted': '#281246',
+      '--muted-foreground': '#c4b5fd',
+      '--accent': '#3b0764',
+      '--accent-foreground': '#ede9fe',
+      '--border': '#3f2166',
+      '--ring': '#a78bfa',
+      '--chart-1': '#a78bfa',
+      '--chart-2': '#60a5fa',
+      '--chart-3': '#f472b6',
+      '--chart-4': '#fb923c',
+      '--chart-5': '#34d399',
+      '--sidebar': '#150826',
+      '--sidebar-foreground': '#ede9fe',
+      '--sidebar-primary': '#a78bfa',
+      '--sidebar-primary-foreground': '#2e1065',
+      '--sidebar-accent': '#3b0764',
+      '--sidebar-accent-foreground': '#ede9fe',
+      '--sidebar-border': '#3f2166',
+      '--sidebar-selected': '#3b0764',
+      '--sidebar-selected-foreground': '#ddd6fe',
+    },
+  },
+  mono: {
+    light: {
+      '--background': '#fafafa',
+      '--foreground': '#18181b',
+      '--card': '#ffffff',
+      '--card-foreground': '#18181b',
+      '--primary': '#18181b',
+      '--primary-foreground': '#ffffff',
+      '--primary-hover': '#27272a',
+      '--primary-active': '#3f3f46',
+      '--primary-subtle': '#f4f4f5',
+      '--secondary': '#e4e4e7',
+      '--secondary-foreground': '#18181b',
+      '--muted': '#f4f4f5',
+      '--muted-foreground': '#52525b',
+      '--accent': '#f4f4f5',
+      '--accent-foreground': '#18181b',
+      '--border': '#e4e4e7',
+      '--ring': '#18181b',
+      '--chart-1': '#52525b',
+      '--chart-2': '#71717a',
+      '--chart-3': '#a1a1aa',
+      '--chart-4': '#3f3f46',
+      '--chart-5': '#27272a',
+      '--sidebar': '#f4f4f5',
+      '--sidebar-foreground': '#18181b',
+      '--sidebar-primary': '#18181b',
+      '--sidebar-primary-foreground': '#ffffff',
+      '--sidebar-accent': '#e4e4e7',
+      '--sidebar-accent-foreground': '#18181b',
+      '--sidebar-border': '#e4e4e7',
+      '--sidebar-selected': '#e4e4e7',
+      '--sidebar-selected-foreground': '#18181b',
+    },
+    dark: {
+      '--background': '#09090b',
+      '--foreground': '#f4f4f5',
+      '--card': '#18181b',
+      '--card-foreground': '#f4f4f5',
+      '--primary': '#e4e4e7',
+      '--primary-foreground': '#18181b',
+      '--primary-hover': '#d4d4d8',
+      '--primary-active': '#a1a1aa',
+      '--primary-subtle': '#27272a',
+      '--secondary': '#27272a',
+      '--secondary-foreground': '#e4e4e7',
+      '--muted': '#18181b',
+      '--muted-foreground': '#a1a1aa',
+      '--accent': '#27272a',
+      '--accent-foreground': '#f4f4f5',
+      '--border': '#27272a',
+      '--ring': '#e4e4e7',
+      '--chart-1': '#a1a1aa',
+      '--chart-2': '#d4d4d8',
+      '--chart-3': '#71717a',
+      '--chart-4': '#52525b',
+      '--chart-5': '#3f3f46',
+      '--sidebar': '#09090b',
+      '--sidebar-foreground': '#f4f4f5',
+      '--sidebar-primary': '#e4e4e7',
+      '--sidebar-primary-foreground': '#18181b',
+      '--sidebar-accent': '#27272a',
+      '--sidebar-accent-foreground': '#f4f4f5',
+      '--sidebar-border': '#27272a',
+      '--sidebar-selected': '#27272a',
+      '--sidebar-selected-foreground': '#f4f4f5',
+    },
+  },
+};
+
+export function buildReportTheme(input: ReportThemeInput): ReportTheme {
+  const custom = normalizeHex(input.primaryColor);
+  const primary = custom ?? DEFAULT_PRIMARY;
+
+  let primaryDark: string;
+  let primaryDarkSoft: string;
+  let primarySoft: string;
+
+  if (custom) {
+    const { h, s } = hexToHsl(custom);
+    const sat = Math.min(s, 0.65);
+
+    primaryDark = hslToHex(h, sat, 0.16);
+    primaryDarkSoft = hslToHex(h, sat, 0.22);
+    primarySoft = hslToHex(h, Math.min(s, 0.9), 0.93);
+  } else {
+    primaryDark = '#0A192F';
+    primaryDarkSoft = '#10233D';
+    primarySoft = '#FFF4D6';
+  }
+
+  const onPrimary = relativeLuminance(primary) > 0.4 ? '#0F172A' : '#FFFFFF';
+
+  const footerLine = [input.phone, input.websiteUrl]
+    .map((v) => v?.trim())
+    .filter((v): v is string => !!v)
+    .join(' · ');
+
+  const uiColor = normalizeHex(input.uiColor) ?? custom;
+  const preset = input.uiThemePreset
+    ? UI_THEME_PRESETS[input.uiThemePreset]
+    : null;
+
+  let ui: UiTheme | null;
+  if (preset) {
+    // Preset ngasih token "vibe" (background/card/secondary/muted/border/chart/sidebar
+    // background), tapi token primary/brand-family selalu ikut warna brand resmi
+    // (primaryColor), bukan preset atau custom ui color - jadi tombol/state aktif/aksen
+    // logo tetep konsisten kepake warna brand apapun tema yang dipilih.
+    const brandUi = buildUiTheme(primary);
+    ui = {
+      light: { ...preset.light, ...brandUi.light },
+      dark: { ...preset.dark, ...brandUi.dark },
+    };
+  } else {
+    ui = uiColor ? buildUiTheme(uiColor) : null;
+  }
+
+  return {
+    businessName: input.businessName?.trim() || 'CoTE System',
+    businessType: input.businessType?.trim() || 'JASA',
+    footerLine,
+    colors: { primary, primarySoft, primaryDark, primaryDarkSoft, onPrimary },
+    // ui: preset ?? (uiColor ? buildUiTheme(uiColor) : null),
+    ui,
+  };
+}
+
+export function toArgb(hex: string): string {
+  return `FF${hex.replace('#', '')}`.toUpperCase();
 }

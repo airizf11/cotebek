@@ -6666,3 +6666,739 @@ export class ReportsPdfService {
     });
   }
 }';
+
+# tx
+- '// cotebek/src/transactions/dto/create-transaction.dto.ts
+import { Type } from 'class-transformer';
+import { IsString, IsNumber, IsOptional, IsEnum, Min, MaxLength, IsDateString, IsIn, IsUUID, IsArray, ValidateNested } from 'class-validator';
+import { TransactionCategory, TransactionType } from 'src/common/constants/enums.constant';
+
+class TxItemDto {
+  @IsOptional()
+  @IsUUID()
+  rawMaterialId?: string;
+
+  @IsString()
+  @MaxLength(255)
+  itemName: string;
+
+  @IsNumber()
+  @Min(0)
+  qty: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  unit?: string;
+
+  @IsNumber()
+  @Min(0)
+  price: number;
+
+  @IsNumber()
+  @Min(0)
+  subtotal: number;
+}
+
+export class CreateTransactionDto {
+  @IsEnum(TransactionType)
+  type: TransactionType;
+
+  @IsEnum(TransactionCategory)
+  category: TransactionCategory;
+
+  @IsNumber()
+  @Min(0)
+  amount: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  fee?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  paymentMethod?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  description?: string;
+
+  @IsOptional()
+  metadata?: any;
+
+  @IsOptional()
+  @IsDateString()
+  transactionDate?: string;
+
+  @IsOptional()
+  @IsIn(['PAID', 'UNPAID'])
+  paymentStatus?: 'PAID' | 'UNPAID';
+
+  @IsOptional()
+  @IsDateString()
+  dueDate?: string;
+
+  @IsOptional()
+  @IsUUID()
+  teamMemberId?: string;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => TxItemDto)
+  items?: TxItemDto[];
+}';
+
+- '// cotebek/src/transactions/transactions.controller.ts
+import { Controller, Post, Body, UseGuards, Req, Get, Query, Patch, Param } from '@nestjs/common';
+import { TransactionsService } from './transactions.service';
+import { CreateTransactionDto } from './dto/create-transaction.dto';
+import { Roles } from 'src/common/decorators/roles.decorator';
+import { ApiResponse, ApiSecurity, ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { APP_ROLES } from 'src/common/constants/enums.constant';
+import { DualAuthGuard } from 'src/auth/dual-auth/dual-auth.guard';
+import { RolesGuard } from 'src/common/guards/roles.guard';
+import { SkipThrottle } from '@nestjs/throttler';
+import { GetTransactionsDto } from './dto/get-transactions.dto';
+
+@ApiTags('Transactions')
+@ApiSecurity('ApiKey')
+@ApiBearerAuth('JWT')
+@Controller('transactions')
+@SkipThrottle({ strict: true })
+@UseGuards(DualAuthGuard, RolesGuard)
+export class TransactionsController {
+  constructor(private readonly transactionsService: TransactionsService) {}
+
+  @Post()
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Record a new cash flow transaction' })
+  @ApiResponse({ status: 201, description: 'Transaction recorded.' })
+  create(@Req() req: any, @Body() dto: CreateTransactionDto) {
+    return this.transactionsService.create(
+      req.appInfo.id,
+      dto,
+      req.user?.id,
+      req.ip,
+    );
+  }
+
+  @Get()
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  @ApiOperation({
+    summary: 'Get cash flow history with summary (Owner/Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Transactions retrieved.' })
+  findAll(
+    @Req() req: any,
+    @Query() query: GetTransactionsDto,
+  ) {
+    return this.transactionsService.findAll(
+      req.appInfo.id,
+      query,
+      query.startDate,
+      query.endDate,
+      query.type,
+    );
+  }
+
+  @Patch(':id/pay')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Mark an unpaid transaction as paid' })
+  markAsPaid(@Req() req: any, @Param('id') id: string) {
+    return this.transactionsService.markAsPaid(
+      req.appInfo.id,
+      id,
+      req.user?.id,
+      req.ip,
+    );
+  }
+
+  @Get(':id')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  findOne(@Req() req: any, @Param('id') id: string) {
+    return this.transactionsService.findOne(req.appInfo.id, id);
+  }
+}';
+
+- '// cotebek/src/transactions/transactions.service.ts
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { CreateTransactionDto } from './dto/create-transaction.dto';
+import { DRIZZLE } from '../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../database/schema';
+import { eq, gte, lte, and, desc, count, sum } from 'drizzle-orm';
+import { AuditService } from 'src/common/services/audit.service';
+import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
+import { PaginationDto } from 'src/common/dto/pagination.dto';
+import { paginate } from 'src/common/utils/paginate.util';
+import { generateDocNumber } from 'src/common/utils/doc-number.util';
+
+type DbOrTx =
+  | NodePgDatabase<typeof schema>
+  | Parameters<Parameters<NodePgDatabase<typeof schema>['transaction']>[0]>[0];
+
+@Injectable()
+export class TransactionsService {
+  constructor(
+    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+    private auditService: AuditService,
+  ) {}
+
+  async recordInternal(
+    tx: DbOrTx,
+    params: {
+      appId: string;
+      type: 'IN' | 'OUT';
+      category: string;
+      amount: string;
+      paymentMethod?: string | null;
+      description?: string;
+      referenceId?: string;
+      createdAt?: Date;
+    },
+  ) {
+    const txNumber = await generateDocNumber(
+      tx,
+      params.appId,
+      'transaction',
+      params.createdAt?.toISOString(),
+    );
+
+    const [record] = await tx
+      .insert(schema.transactions)
+      .values({
+        appId: params.appId,
+        type: params.type,
+        category: params.category as any,
+        amount: params.amount,
+        paymentMethod: params.paymentMethod,
+        description: params.description,
+        referenceId: params.referenceId,
+        txNumber,
+        createdAt: params.createdAt,
+      })
+      .returning();
+    return record;
+  }
+
+  async create(
+    appId: string,
+    dto: CreateTransactionDto,
+    userId?: string | null,
+    ipAddress?: string | null,
+  ) {
+    let teamMemberId: string | null = null;
+    if (dto.teamMemberId) {
+      const member = await this.db
+        .select()
+        .from(schema.teamMembers)
+        .where(
+          and(
+            eq(schema.teamMembers.id, dto.teamMemberId),
+            eq(schema.teamMembers.appId, appId),
+          ),
+        )
+        .limit(1);
+
+      if (!member[0]) {
+        throw new BadRequestException('Team member not found.');
+      }
+
+      if (userId) {
+        const callerRole = await this.db
+          .select({ role: schema.userApps.role })
+          .from(schema.userApps)
+          .where(
+            and(
+              eq(schema.userApps.userId, userId),
+              eq(schema.userApps.appId, appId),
+            ),
+          )
+          .limit(1);
+
+        const role = callerRole[0]?.role;
+        const isSelf = member[0].userId === userId;
+        const isUnlinked = member[0].userId === null;
+
+        if (role === 'STAFF' && !isSelf && !isUnlinked) {
+          throw new ForbiddenException(
+            'Staff can only log entries under their own name or a team member without a linked account.',
+          );
+        }
+      }
+
+      teamMemberId = dto.teamMemberId;
+    }
+
+    const { record: newTx, txNumber } = await this.db.transaction(
+      async (tx) => {
+        const txNumber = await generateDocNumber(
+          tx,
+          appId,
+          'transaction',
+          dto.transactionDate,
+        );
+
+        const fee = dto.fee ?? 0;
+        const netAmount =
+          dto.type === 'IN' ? dto.amount - fee : dto.amount + fee;
+
+        const inserted = await tx
+          .insert(schema.transactions)
+          .values({
+            appId,
+            type: dto.type,
+            category: dto.category,
+            amount: netAmount.toString(),
+            fee: dto.fee ? dto.fee.toString() : undefined,
+            paymentMethod: dto.paymentMethod,
+            description: dto.description,
+            txNumber,
+            teamMemberId,
+            metadata: dto.metadata,
+            createdAt: dto.transactionDate
+              ? new Date(dto.transactionDate)
+              : undefined,
+            paymentStatus: dto.paymentStatus ?? 'PAID',
+            paidAt:
+
+              (dto.paymentStatus ?? 'PAID') === 'PAID'
+                ? dto.transactionDate
+                  ? new Date(dto.transactionDate)
+                  : new Date()
+                : null,
+            dueDate: dto.dueDate ? new Date(dto.dueDate) : null,
+          })
+          .returning();
+
+        if (dto.items && dto.items.length > 0) {
+          await tx.insert(schema.txItems).values(
+            dto.items.map((item) => ({
+              transactionId: inserted[0].id,
+              rawMaterialId: item.rawMaterialId ?? null,
+              itemName: item.itemName,
+              qty: item.qty.toString(),
+              unit: item.unit,
+              price: item.price.toString(),
+              subtotal: item.subtotal.toString(),
+            })),
+          );
+        }
+
+        return { record: inserted[0], txNumber };
+      },
+    );
+
+    await this.auditService.log({
+      appId,
+      userId: userId ?? null,
+      action: AUDIT_ACTIONS.CREATE_TRANSACTION,
+      entity: 'transactions',
+      entityId: newTx.id,
+      after: {
+        txNumber,
+        type: dto.type,
+        category: dto.category,
+        amount: dto.amount,
+      },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return {
+      message: 'Transaction successfully recorded.',
+      data: newTx,
+      amount: dto.amount.toString(),
+    };
+  }
+
+  async findAll(
+    appId: string,
+    pagination: PaginationDto,
+    startDate?: string,
+    endDate?: string,
+    type?: string,
+  ) {
+    const { page = 1, limit = 20, offset } = pagination;
+
+    const filters = [eq(schema.transactions.appId, appId)];
+
+    if (startDate) {
+      filters.push(
+        gte(
+          schema.transactions.createdAt,
+          new Date(`${startDate}T00:00:00+07:00`),
+        ),
+      );
+    }
+    if (endDate) {
+      filters.push(
+        lte(
+          schema.transactions.createdAt,
+          new Date(`${endDate}T23:59:59.999+07:00`),
+        ),
+      );
+    }
+
+    if (type === 'IN' || type === 'OUT') {
+      filters.push(eq(schema.transactions.type, type as any));
+    }
+
+    const [result, [{ total }], summaryRows] = await Promise.all([
+      this.db
+        .select({
+          id: schema.transactions.id,
+          appId: schema.transactions.appId,
+          txNumber: schema.transactions.txNumber,
+          type: schema.transactions.type,
+          category: schema.transactions.category,
+          amount: schema.transactions.amount,
+          fee: schema.transactions.fee,
+          paymentMethod: schema.transactions.paymentMethod,
+          paymentStatus: schema.transactions.paymentStatus,
+          paidAt: schema.transactions.paidAt,
+          dueDate: schema.transactions.dueDate,
+          teamMemberId: schema.transactions.teamMemberId,
+          teamMemberName: schema.teamMembers.name,
+          description: schema.transactions.description,
+          referenceId: schema.transactions.referenceId,
+          metadata: schema.transactions.metadata,
+          createdAt: schema.transactions.createdAt,
+        })
+        .from(schema.transactions)
+        .leftJoin(
+          schema.teamMembers,
+          eq(schema.transactions.teamMemberId, schema.teamMembers.id),
+        )
+        .where(and(...filters))
+        .orderBy(desc(schema.transactions.createdAt))
+        .limit(limit)
+        .offset(offset),
+
+      this.db
+        .select({ total: count() })
+        .from(schema.transactions)
+        .where(and(...filters)),
+
+      this.db
+        .select({
+          type: schema.transactions.type,
+          total: sum(schema.transactions.amount),
+        })
+        .from(schema.transactions)
+        .where(and(...filters))
+        .groupBy(schema.transactions.type),
+    ]);
+
+    const formatted = result.map((tx) => ({
+      ...tx,
+      amount: Number(tx.amount),
+    }));
+
+    let totalIn = 0;
+    let totalOut = 0;
+    summaryRows.forEach((row) => {
+      if (row.type === 'IN') totalIn = Number(row.total ?? 0);
+      if (row.type === 'OUT') totalOut = Number(row.total ?? 0);
+    });
+
+    return {
+      message: 'Cash flow history successfully retrieved.',
+      summary: { totalIn, totalOut, balance: totalIn - totalOut },
+      ...paginate(formatted, Number(total), page, limit),
+    };
+  }
+
+  async markAsPaid(
+    appId: string,
+    id: string,
+    userId?: string | null,
+    ipAddress?: string | null,
+  ) {
+    const record = await this.db
+      .select()
+      .from(schema.transactions)
+      .where(
+        and(
+          eq(schema.transactions.id, id),
+          eq(schema.transactions.appId, appId),
+        ),
+      )
+      .limit(1);
+
+    if (!record[0]) throw new NotFoundException('Transaction not found.');
+    if (record[0].paymentStatus === 'PAID') {
+      throw new BadRequestException('Transaction is already paid.');
+    }
+
+    await this.db
+      .update(schema.transactions)
+      .set({ paymentStatus: 'PAID', paidAt: new Date() })
+      .where(
+        and(
+          eq(schema.transactions.id, id),
+          eq(schema.transactions.appId, appId),
+        ),
+      );
+
+    await this.auditService.log({
+      appId,
+      userId: userId ?? null,
+      action: AUDIT_ACTIONS.MARK_TRANSACTION_PAID,
+      entity: 'transactions',
+      entityId: id,
+      before: { paymentStatus: 'UNPAID' },
+      after: { paymentStatus: 'PAID' },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return {
+      message: 'Transaction marked as paid.',
+      data: { id, paymentStatus: 'PAID' },
+    };
+  }
+
+  async findOne(appId: string, id: string) {
+    const record = await this.db
+      .select()
+      .from(schema.transactions)
+      .where(
+        and(
+          eq(schema.transactions.id, id),
+          eq(schema.transactions.appId, appId),
+        ),
+      )
+      .limit(1);
+
+    if (!record[0]) throw new NotFoundException('Transaction not found.');
+
+    const items = await this.db
+      .select()
+      .from(schema.txItems)
+      .where(eq(schema.txItems.transactionId, id));
+
+    return {
+      message: 'Transaction detail retrieved.',
+      data: {
+        ...record[0],
+        amount: Number(record[0].amount),
+        items: items.map((i) => ({
+          ...i,
+          qty: Number(i.qty),
+          price: Number(i.price),
+          subtotal: Number(i.subtotal),
+        })),
+      },
+    };
+  }
+}';
+
+# part CoTEAdmin
+- '// coteadmin/src/app/(app)/more/page.tsx
+import Link from 'next/link';
+import { Card } from '@/components/ui/card';
+import { Package, Receipt, Tag, BarChart3, UserCircle, Settings, ClipboardList, Users, ChevronRight, Paperclip, HelpCircle, Info, ShieldCheck, Boxes, BookOpen } from 'lucide-react';
+
+const MENU_GROUPS = [
+  {
+    title: 'Operasional',
+    items: [
+      { href: '/orders', label: 'Pesanan / Order', description: 'Daftar & status riwayat pesanan pelanggan', icon: ClipboardList, ready: true },
+      { href: '/items', label: 'Item & Layanan', description: 'Katalog produk, paket, dan tarif jasa', icon: Package, ready: true },
+      { href: '/raw-materials', label: 'Bahan / Barang Beli', description: 'Stok bahan baku & belanja operasional', icon: Boxes, ready: true },
+      { href: '/customers', label: 'Pelanggan', description: 'Database kontak & riwayat pelanggan', icon: Users, ready: true },
+      { href: '/promos', label: 'Promo & Diskon', description: 'Kode voucher & program diskon khusus', icon: Tag, ready: true },
+      { href: '/attachments', label: 'Lampiran & Berkas', description: 'Manajemen file & bukti berkas terunggah', icon: Paperclip, ready: true },
+    ]
+  },
+  {
+    title: 'Keuangan & Data',
+    items: [
+      { href: '/transactions', label: 'Transaksi Kas', description: 'Pencatatan arus kas masuk & keluar', icon: Receipt, ready: true },
+      { href: '/reports', label: 'Laporan Keuangan', description: 'Ringkasan omzet, laba rugi & performa', icon: BarChart3, ready: true },
+      { href: '/audit-logs', label: 'Log Audit', description: 'Rekam jejak riwayat aktivitas sistem', icon: ShieldCheck, ready: true },
+    ]
+  },
+  {
+    title: 'Pengaturan & Akun',
+    items: [
+      { href: '/teams', label: 'Anggota Tim', description: 'Kelola akun staf & hak akses tim', icon: Users, ready: true },
+      { href: '/settings', label: 'Pengaturan Sistem', description: 'Profil usaha, nota struk & preferensi', icon: Settings, ready: true },
+      { href: '/profile', label: 'Profil Saya', description: 'Detail informasi & keamanan akun kamu', icon: UserCircle, ready: true },
+    ]
+  },
+  {
+    title: 'Lainnya',
+    items: [
+      { href: '/help', label: 'Bantuan', description: 'Panduan penggunaan & pusat bantuan', icon: HelpCircle, ready: true },
+      { href: '/about', label: 'Tentang', description: 'Informasi versi aplikasi & sistem', icon: Info, ready: true },
+      { href: '/tutorials', label: 'Tutorial', description: 'Panduan lengkap cara penggunaan aplikasi dan sistem', icon: BookOpen, ready: false },
+    ]
+  }
+];
+
+export default function MorePage() {
+  return (
+    <div className="p-4 pb-24 space-y-6">
+      
+      {/* HEADER */}
+      <div className="mb-2">
+        <h1 className="text-2xl font-heading font-bold text-primary tracking-tight">Menu Lainnya</h1>
+        <p className="text-sm text-muted-foreground mt-0.5">Kelola seluruh aspek operasional usahamu.</p>
+      </div>
+
+      {/* MENU GROUPS */}
+      <div className="space-y-5">
+        {MENU_GROUPS.map((group) => (
+          <div key={group.title} className="space-y-2">
+            
+            {/* Judul Grup */}
+            <h2 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider ml-1">
+              {group.title}
+            </h2>
+            
+            {/* Kartu Menu */}
+            <Card className="shadow-sm border-border overflow-hidden">
+              <ul className="divide-y divide-border">
+                {group.items.map(({ href, label, description, icon: Icon, ready }) => (
+                  <li key={href}>
+                    {ready ? (
+                      <Link 
+                        href={href} 
+                        className="flex items-center gap-3 p-3.5 bg-background hover:bg-muted/50 active:bg-muted transition-colors group focus-visible:outline-none focus-visible:bg-muted/50"
+                      >
+                        <div className="p-2 bg-primary/10 text-primary rounded-lg shrink-0 group-hover:scale-105 transition-transform" aria-hidden="true">
+                          <Icon size={18} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-semibold text-sm text-foreground block">{label}</span>
+                          <span className="text-xs text-muted-foreground block truncate">{description}</span>
+                        </div>
+                        <ChevronRight size={18} className="text-muted-foreground/50 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <div className="flex items-center gap-3 p-3.5 bg-background/50 opacity-60 cursor-not-allowed select-none">
+                        <div className="p-2 bg-muted text-muted-foreground rounded-lg shrink-0" aria-hidden="true">
+                          <Icon size={18} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-medium text-sm text-muted-foreground block">{label}</span>
+                          <span className="text-xs text-muted-foreground/70 block truncate">{description}</span>
+                        </div>
+                        <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground bg-muted px-2 py-1 rounded-md shrink-0">
+                          Segera
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+
+          </div>
+        ))}
+      </div>
+
+    </div>
+  );
+}';
+
+- '// coteadmin/src/app/(app)/new/page.tsx
+import Link from 'next/link';
+import { Card } from '@/components/ui/card';
+import { ClipboardList, Wallet, UserPlus, Package, Paperclip, ChevronRight, Archive, ShieldAlert } from 'lucide-react';
+
+const NEW_GROUPS = [
+  {
+    title: 'Transaksi Harian',
+    items: [
+      { href: '/new/orders', label: 'Order Baru', description: 'Catat transaksi pesanan masuk pelanggan', icon: ClipboardList, ready: true },
+      { href: '/new/tx', label: 'Transaksi Kas Baru', description: 'Catat pemasukan atau pengeluaran kas', icon: Wallet, ready: true },
+    ],
+  },
+  {
+    title: 'Data Master',
+    items: [
+      { href: '/customers/new', label: 'Pelanggan Baru', description: 'Tambah kontak pelanggan baru', icon: UserPlus, ready: true },
+      { href: '/items/new', label: 'Item / Layanan Baru', description: 'Tambah produk atau jasa ke katalog', icon: Package, ready: true },
+    ],
+  },
+  {
+    title: 'Dokumen',
+    items: [
+      { href: '/new/upload', label: 'Upload File', description: 'Unggah berkas atau dokumen kelengkapan', icon: Paperclip, ready: true },
+    ],
+  },
+  {
+    title: 'Khusus Admin / Owner',
+    items: [
+      { href: '/new/archive-order', label: 'Order Arsip (Backdate)', description: 'Input data transaksi lampau / migrasi', icon: Archive, ready: true },
+    ],
+  },
+];
+
+export default function NewHubPage() {
+  return (
+    <div className="p-4 pb-24 space-y-6">
+      
+      {/* HEADER */}
+      <div className="mb-2">
+        <h1 className="text-2xl font-heading font-bold text-primary tracking-tight">Input Baru</h1>
+        <p className="text-sm text-muted-foreground mt-0.5">Pilih jenis pencatatan yang ingin kamu buat.</p>
+      </div>
+
+      {/* MENU GROUPS */}
+      <div className="space-y-5">
+        {NEW_GROUPS.map((group) => (
+          <div key={group.title} className="space-y-2">
+            
+            {/* Judul Grup */}
+            <h2 className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider ml-1 flex items-center gap-1.5">
+              {group.title}
+            </h2>
+            
+            {/* Kartu Menu */}
+            <Card className="shadow-sm border-border overflow-hidden">
+              <ul className="divide-y divide-border">
+                {group.items.map(({ href, label, description, icon: Icon, ready }) => (
+                  <li key={href}>
+                    {ready ? (
+                      <Link 
+                        href={href} 
+                        className="flex items-center gap-3 p-3.5 bg-background hover:bg-muted/50 active:bg-muted transition-colors group focus-visible:outline-none focus-visible:bg-muted/50"
+                      >
+                        <div className="p-2 bg-primary/10 text-primary rounded-lg shrink-0 group-hover:scale-105 transition-transform" aria-hidden="true">
+                          <Icon size={18} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="font-semibold text-sm text-foreground block">{label}</span>
+                          <span className="text-xs text-muted-foreground block truncate">{description}</span>
+                        </div>
+                        <ChevronRight size={18} className="text-muted-foreground/50 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" aria-hidden="true" />
+                      </Link>
+                    ) : (
+                      <div className="flex items-center gap-3 p-3.5 bg-background/50 opacity-60 cursor-not-allowed select-none">
+                        <div className="p-2 bg-muted text-muted-foreground rounded-lg shrink-0" aria-hidden="true">
+                          <Icon size={18} />
+                        </div>
+                        <span className="font-medium text-sm text-muted-foreground flex-1">{label}</span>
+                        <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground bg-muted px-2 py-1 rounded-md">
+                          Segera
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+
+          </div>
+        ))}
+      </div>
+
+    </div>
+  );
+}';

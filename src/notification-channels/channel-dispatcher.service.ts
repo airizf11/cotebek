@@ -1,0 +1,24 @@
+// cotebek/src/notification-channels/channel-dispatcher.service.ts
+import { Injectable } from '@nestjs/common';
+import { NotificationChannel } from './channel.interface';
+import { TelegramChannel } from './telegram.channel';
+
+@Injectable()
+export class ChannelDispatcherService {
+  private readonly channels: NotificationChannel[];
+
+  constructor(telegramChannel: TelegramChannel) {
+    this.channels = [telegramChannel];
+    // nanti: this.channels.push(emailChannel);
+  }
+
+  async send(
+    channelKey: string,
+    target: string,
+    message: string,
+  ): Promise<void> {
+    const channel = this.channels.find((c) => c.key === channelKey);
+    if (!channel) return;
+    await channel.send(target, message);
+  }
+}

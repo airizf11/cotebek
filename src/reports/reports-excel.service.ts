@@ -10,6 +10,7 @@ import {
   toArgb,
   type ReportTheme,
 } from '../common/utils/report-theme.util';
+import { formatWibDateTime } from 'src/common/utils/timezone.util';
 
 /* const COLORS = {
   navy: 'FF18324D',
@@ -75,6 +76,8 @@ export class ReportsExcelService {
       promoRes,
       netProfitRes,
       expenseCategoryRes,
+      transactionDetailRes,
+      assetsRes,
     ] = await Promise.all([
       this.ordersReportsService.getSummary(appId, startDate, endDate),
       this.ordersReportsService.getTopItems(appId, startDate, endDate),
@@ -87,6 +90,12 @@ export class ReportsExcelService {
         startDate,
         endDate,
       ),
+      this.transactionsReportsService.getTransactionDetail(
+        appId,
+        startDate,
+        endDate,
+      ),
+      this.netProfitService.getDepreciationBreakdown(appId, startDate, endDate),
     ]);
 
     let compareSummary: any = null;
@@ -124,6 +133,8 @@ export class ReportsExcelService {
     const promo = promoRes.data;
     const netProfit = netProfitRes.data;
     const expenses = expenseCategoryRes.data;
+    const transactionDetail = transactionDetailRes.data;
+    const assets = assetsRes.data; // getDepreciationBreakdown return array langsung, bukan {message, data}
 
     const workbook = new ExcelJS.Workbook();
 
@@ -155,6 +166,8 @@ export class ReportsExcelService {
     this.buildProductsSheet(workbook, topItems);
     this.buildPaymentsSheet(workbook, payments);
     this.buildExpensesSheet(workbook, expenses);
+    this.buildTransactionDetailSheet(workbook, transactionDetail);
+    this.buildAssetsSheet(workbook, assets);
 
     const buffer = await workbook.xlsx.writeBuffer();
 
@@ -701,6 +714,178 @@ export class ReportsExcelService {
 
     ws.pageSetup = {
       orientation: 'portrait',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+    };
+  }
+
+  private buildTransactionDetailSheet(
+    workbook: ExcelJS.Workbook,
+    transactions: any[],
+  ) {
+    const ws = workbook.addWorksheet('06 Transaction Detail');
+
+    ws.views = [{ showGridLines: false, state: 'frozen', ySplit: 7 }];
+    ws.columns = [
+      { width: 18 },
+      { width: 10 },
+      { width: 20 },
+      { width: 36 },
+      { width: 18 },
+      { width: 18 },
+    ];
+
+    this.addSheetHeader(
+      ws,
+      'TRANSACTION DETAIL',
+      'Full list of transactions in the selected period',
+    );
+
+    const headerRow = 7;
+    [
+      'Date',
+      'Type',
+      'Category',
+      'Description',
+      'Payment Method',
+      'Amount',
+    ].forEach((value, index) => {
+      const cell = ws.getCell(headerRow, index + 1);
+      cell.value = value;
+      this.styleTableHeader(cell);
+    });
+
+    transactions.forEach((tx, index) => {
+      const row = headerRow + 1 + index;
+
+      ws.getCell(row, 1).value = formatWibDateTime(new Date(tx.createdAt));
+      ws.getCell(row, 2).value = tx.type;
+      ws.getCell(row, 3).value = this.categoryLabel(tx.category);
+      ws.getCell(row, 4).value = tx.description || '-';
+      ws.getCell(row, 5).value = tx.paymentMethod || '-';
+      ws.getCell(row, 6).value = tx.amount;
+
+      this.styleTableRow(ws, row, 6);
+
+      ws.getCell(row, 6).numFmt = '"Rp" #,##0';
+      ws.getCell(row, 6).font = {
+        name: 'Aptos',
+        size: 9,
+        bold: true,
+        color: { argb: tx.type === 'IN' ? this.COLORS.green : this.COLORS.red },
+      };
+    });
+
+    if (transactions.length > 0) {
+      ws.autoFilter = {
+        from: `A${headerRow}`,
+        to: `F${headerRow + transactions.length}`,
+      };
+    }
+
+    ws.pageSetup = {
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+    };
+  }
+
+  private buildAssetsSheet(workbook: ExcelJS.Workbook, assets: any[]) {
+    const ws = workbook.addWorksheet('07 Assets');
+
+    ws.views = [{ showGridLines: false, state: 'frozen', ySplit: 7 }];
+    ws.columns = [
+      { width: 32 },
+      { width: 20 },
+      { width: 16 },
+      { width: 16 },
+      { width: 24 },
+    ];
+
+    this.addSheetHeader(
+      ws,
+      'ASSET DEPRECIATION',
+      'Depreciation per asset for the selected period',
+    );
+
+    const headerRow = 7;
+    [
+      'Asset Name',
+      'Purchase Cost',
+      'Purchase Date',
+      'Useful Life',
+      'Depreciation This Period',
+    ].forEach((value, index) => {
+      const cell = ws.getCell(headerRow, index + 1);
+      cell.value = value;
+      this.styleTableHeader(cell);
+    });
+
+    assets.forEach((asset, index) => {
+      const row = headerRow + 1 + index;
+
+      ws.getCell(row, 1).value = asset.name;
+      ws.getCell(row, 2).value = asset.purchaseCost;
+      ws.getCell(row, 3).value = this.formatDate(
+        new Date(asset.purchaseDate).toISOString().slice(0, 10),
+      );
+      ws.getCell(row, 4).value = `${asset.usefulLifeMonths} bulan`;
+      ws.getCell(row, 5).value = asset.depreciationThisPeriod;
+
+      ws.getCell(row, 2).numFmt = '"Rp" #,##0';
+      ws.getCell(row, 5).numFmt = '"Rp" #,##0';
+
+      this.styleTableRow(ws, row, 5);
+
+      ws.getCell(row, 5).font = {
+        name: 'Aptos',
+        size: 9,
+        bold: true,
+        color: { argb: this.COLORS.orange },
+      };
+    });
+
+    if (assets.length === 0) {
+      ws.mergeCells(`A${headerRow + 1}:E${headerRow + 1}`);
+      ws.getCell(headerRow + 1).value = 'Belum ada aset tercatat.';
+      ws.getCell(headerRow + 1).font = {
+        size: 9,
+        color: { argb: this.COLORS.muted },
+        italic: true,
+      };
+      ws.getCell(headerRow + 1).alignment = { horizontal: 'center' };
+    }
+
+    const total = assets.reduce((sum, a) => sum + a.depreciationThisPeriod, 0);
+    if (assets.length > 0) {
+      const totalRow = headerRow + 1 + assets.length;
+      ws.mergeCells(`A${totalRow}:D${totalRow}`);
+      ws.getCell(`A${totalRow}`).value = 'Total Depreciation';
+      ws.getCell(`A${totalRow}`).font = {
+        name: 'Aptos',
+        size: 9,
+        bold: true,
+        color: { argb: this.COLORS.text },
+      };
+      ws.getCell(`E${totalRow}`).value = total;
+      ws.getCell(`E${totalRow}`).numFmt = '"Rp" #,##0';
+      ws.getCell(`E${totalRow}`).font = {
+        name: 'Aptos',
+        size: 10,
+        bold: true,
+        color: { argb: this.COLORS.orange },
+      };
+
+      ws.autoFilter = {
+        from: `A${headerRow}`,
+        to: `E${headerRow + assets.length}`,
+      };
+    }
+
+    ws.pageSetup = {
+      orientation: 'landscape',
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,

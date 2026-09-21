@@ -4,12 +4,13 @@ import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
 import { eq, and, gte, lte, sum, count, desc, SQL } from 'drizzle-orm';
+import { buildWibDateFilters } from 'src/common/utils/timezone.util';
 
 @Injectable()
 export class StaffActivityReportsService {
   constructor(@Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>) {}
 
-  private buildDateFilters(
+  /* private buildDateFilters(
     column: any,
     startDate?: string,
     endDate?: string,
@@ -18,7 +19,7 @@ export class StaffActivityReportsService {
     if (startDate) filters.push(gte(column, new Date(startDate)));
     if (endDate) filters.push(lte(column, new Date(endDate + 'T23:59:59')));
     return filters;
-  }
+  } */
 
   async getStaffOrderActivity(
     appId: string,
@@ -27,7 +28,7 @@ export class StaffActivityReportsService {
   ) {
     const filters = [
       eq(schema.orders.appId, appId),
-      ...this.buildDateFilters(schema.orders.createdAt, startDate, endDate),
+      ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 
     const rows = await this.db
@@ -64,11 +65,7 @@ export class StaffActivityReportsService {
   ) {
     const filters = [
       eq(schema.transactions.appId, appId),
-      ...this.buildDateFilters(
-        schema.transactions.createdAt,
-        startDate,
-        endDate,
-      ),
+      ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
 
     const rows = await this.db

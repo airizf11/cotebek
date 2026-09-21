@@ -95,6 +95,7 @@ export class RawMaterialsService {
       action: AUDIT_ACTIONS.UPDATE_RAW_MATERIAL,
       entity: 'rawMaterials',
       entityId: id,
+      before: existing[0] as unknown as Record<string, unknown>,
       after: updateData,
       ipAddress: ipAddress ?? null,
     });

@@ -5,6 +5,7 @@ export const APP_ROLES = {
   STAFF: 'STAFF',
   USER: 'USER',
   DEV: 'DEV',
+  AGENT: 'AGENT',
 } as const;
 
 export const JOIN_STATUS = {
@@ -32,6 +33,10 @@ export const AUDIT_ACTIONS = {
   REMOVE_MEMBER: 'REMOVE_MEMBER',
   INVITE_MEMBER: 'INVITE_MEMBER',
   CREATE_TEAM_MEMBER: 'CREATE_TEAM_MEMBER',
+  CREATE_APP_SUBMISSION: 'CREATE_APP_SUBMISSION',
+  APPROVE_APP_SUBMISSION: 'APPROVE_APP_SUBMISSION',
+  REJECT_APP_SUBMISSION: 'REJECT_APP_SUBMISSION',
+  UPDATE_APP_SUBMISSION: 'UPDATE_APP_SUBMISSION',
   // Transactions
   CREATE_TRANSACTION: 'CREATE_TRANSACTION',
   DELETE_TRANSACTION: 'DELETE_TRANSACTION',
@@ -104,7 +109,6 @@ export enum PromoScope {
   SPECIFIC_CUSTOMERS = 'SPECIFIC_CUSTOMERS',
 }
 
-// Type helpers — bisa dipakai di service/guard lain
 export type AppRole = (typeof APP_ROLES)[keyof typeof APP_ROLES];
 export type JoinStatus = (typeof JOIN_STATUS)[keyof typeof JOIN_STATUS];
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

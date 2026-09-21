@@ -54,6 +54,10 @@ export const auditActionEnum = pgEnum('audit_action', [
   'REMOVE_MEMBER',
   'INVITE_MEMBER',
   'CREATE_TEAM_MEMBER',
+  'CREATE_APP_SUBMISSION',
+  'APPROVE_APP_SUBMISSION',
+  'REJECT_APP_SUBMISSION',
+  'UPDATE_APP_SUBMISSION',
   // Transactions
   'CREATE_TRANSACTION',
   'MARK_TRANSACTION_PAID',
@@ -225,10 +229,11 @@ export const apiKeys = pgTable('api_keys', {
   appId: uuid('app_id')
     .references(() => apps.id, { onDelete: 'cascade' })
     .notNull(),
-  label: varchar('label', { length: 100 }).notNull(), // e.g. "QuPrint Dashboard", "QuPrint Print Worker"
+  label: varchar('label', { length: 100 }).notNull(),
   key: varchar('key', { length: 255 }).unique(),
-  keyHash: varchar('key_hash', { length: 64 }).notNull().unique(), // sha256 hex
-  keyPrefix: varchar('key_prefix', { length: 16 }).notNull(), // buat tampilan di UI, misal "cte_live_a1b2"
+  keyHash: varchar('key_hash', { length: 64 }).notNull().unique(),
+  keyPrefix: varchar('key_prefix', { length: 16 }).notNull(),
+  role: varchar('role', { length: 20 }), // null = normal tenant client key; 'AGENT' = readonly key (Hermes dkk)
   isActive: boolean('is_active').default(true).notNull(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true, mode: 'date' }),
   revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'date' }),
@@ -408,6 +413,7 @@ export const transactions = pgTable('transactions', {
   paymentStatus: paymentStatusEnum('payment_status').default('PAID').notNull(),
   paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }),
   dueDate: timestamp('due_date', { withTimezone: true, mode: 'date' }),
+  handledBy: uuid('handled_by').references(() => users.id),
   teamMemberId: uuid('team_member_id').references(() => teamMembers.id),
   description: varchar('description', { length: 255 }),
   referenceId: uuid('reference_id'),
@@ -547,6 +553,9 @@ export const auditLogs = pgTable('audit_logs', {
   apiKeyId: uuid('api_key_id').references(() => apiKeys.id, {
     onDelete: 'set null',
   }),
+  teamMemberId: uuid('team_member_id').references(() => teamMembers.id, {
+    onDelete: 'set null',
+  }),
   actorType: varchar('actor_type', { length: 10 })
     .$type<'HUMAN' | 'SYSTEM' | 'SERVICE'>()
     .notNull()
@@ -674,3 +683,27 @@ export const attachments = pgTable('attachments', {
     mode: 'date',
   }).defaultNow(),
 });
+
+export const channelLinkCodes = pgTable(
+  'channel_link_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id')
+      .references(() => apps.id, { onDelete: 'cascade' })
+      .notNull(),
+    channel: varchar('channel', { length: 50 }).notNull(),
+    code: varchar('code', { length: 20 }).notNull(),
+    expiresAt: timestamp('expires_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+  },
+  (table) => ({
+    codeUnique: uniqueIndex('channel_link_codes_code_unique').on(table.code),
+  }),
+);

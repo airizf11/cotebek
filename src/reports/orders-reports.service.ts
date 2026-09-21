@@ -19,6 +19,7 @@ import {
 } from 'drizzle-orm';
 import { AppSettingsService } from 'src/app-settings/app-settings.service';
 import { SETTINGS_KEYS } from 'src/common/constants/settings.constant';
+import { buildWibDateFilters } from 'src/common/utils/timezone.util';
 
 @Injectable()
 export class OrdersReportsService {
@@ -27,38 +28,12 @@ export class OrdersReportsService {
     private appSettingsService: AppSettingsService,
   ) {}
 
-  private buildDateFilters(
-    column: Parameters<typeof gte>[0],
-    startDate?: string,
-    endDate?: string,
-  ): SQL[] {
-    const filters: SQL[] = [];
-
-    // V1
-    /* if (startDate) filters.push(gte(column, new Date(startDate)));
-    if (endDate) {
-      const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
-      filters.push(lte(column, end));
-    } */
-
-    // V2 (ntah how bedanya)
-    if (startDate) {
-      filters.push(gte(column, new Date(`${startDate}T00:00:00+07:00`)));
-    }
-    if (endDate) {
-      filters.push(lte(column, new Date(`${endDate}T23:59:59.999+07:00`)));
-    }
-
-    return filters;
-  }
-
   async getSummary(appId: string, startDate?: string, endDate?: string) {
     const filters = [
       eq(schema.orders.appId, appId),
       ne(schema.orders.status, 'CANCELLED'),
       eq(schema.orders.paymentStatus, 'PAID'),
-      ...this.buildDateFilters(schema.orders.createdAt, startDate, endDate),
+      ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 
     const result = await this.db
@@ -90,7 +65,7 @@ export class OrdersReportsService {
       eq(schema.orders.appId, appId),
       ne(schema.orders.status, 'CANCELLED'),
       eq(schema.orders.paymentStatus, 'PAID'),
-      ...this.buildDateFilters(schema.orders.createdAt, startDate, endDate),
+      ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 
     const result = await this.db
@@ -119,7 +94,7 @@ export class OrdersReportsService {
       eq(schema.orders.appId, appId),
       ne(schema.orders.status, 'CANCELLED'),
       eq(schema.orders.paymentStatus, 'PAID'),
-      ...this.buildDateFilters(schema.orders.createdAt, startDate, endDate),
+      ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 
     const dateFormatted = sql<string>`TO_CHAR(${schema.orders.createdAt}, 'YYYY-MM-DD')`;
@@ -129,6 +104,7 @@ export class OrdersReportsService {
         date: dateFormatted,
         revenue: sum(schema.orders.finalAmount),
         cogs: sum(schema.orders.totalCogs),
+        orderCount: count(schema.orders.id),
       })
       .from(schema.orders)
       .where(and(...filters))
@@ -143,6 +119,7 @@ export class OrdersReportsService {
           date: item.date,
           revenue,
           profit: revenue - Number(item.cogs || 0),
+          orderCount: Number(item.orderCount || 0),
         };
       }),
     };
@@ -153,7 +130,7 @@ export class OrdersReportsService {
       eq(schema.orders.appId, appId),
       ne(schema.orders.status, 'CANCELLED'),
       eq(schema.orders.paymentStatus, 'PAID'),
-      ...this.buildDateFilters(schema.orders.createdAt, startDate, endDate),
+      ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 
     const [totals, promoOnly] = await Promise.all([
@@ -194,11 +171,7 @@ export class OrdersReportsService {
       eq(schema.transactions.category, 'SALES'),
       isNull(schema.transactions.deletedAt), // del filtered
       ne(schema.transactions.category, 'ADJUSTMENT'),
-      ...this.buildDateFilters(
-        schema.transactions.createdAt,
-        startDate,
-        endDate,
-      ),
+      ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
 
     const result = await this.db
@@ -460,7 +433,7 @@ export class OrdersReportsService {
       ne(schema.orders.status, 'CANCELLED'),
       eq(schema.orders.paymentStatus, 'PAID'),
       isNotNull(schema.orders.customerId),
-      ...this.buildDateFilters(schema.orders.createdAt, startDate, endDate),
+      ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 
     const result = await this.db
