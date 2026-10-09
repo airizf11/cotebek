@@ -73,7 +73,7 @@ async function bootstrap() {
   // Kalau env di-set → aktifkan Basic Auth guard dulu sebelum Swagger setup
   if (swaggerUser && swaggerPass) {
     app.use(
-      '/cteapi/docs',
+      ['/cteapi/docs', '/cteapi/docs-json', '/cteapi/docs-yaml'],
       basicAuth({
         users: { [swaggerUser]: swaggerPass },
         challenge: true, // ← munculkan browser login popup

@@ -13,6 +13,16 @@ function isSecretSettingKey(key: string): boolean {
   return /secret|password|token/i.test(key);
 }
 
+function redactSecretValue(value: unknown): unknown {
+  if (typeof value !== 'string' || !value) return value;
+  return `${value.slice(0, 4)}${'•'.repeat(8)}`;
+}
+
+// Audit logs must never hold secret values, not even a partial prefix.
+function redactForAudit(key: string, value: unknown): unknown {
+  return isSecretSettingKey(key) && value ? '[REDACTED]' : value;
+}
+
 @Injectable()
 export class AppSettingsService {
   constructor(
@@ -30,7 +40,10 @@ export class AppSettingsService {
 
     // Convert array → { key: value } map untuk easy consumption di frontend
     const settingsMap = rows.reduce<Record<string, unknown>>((acc, row) => {
-      acc[row.key] = isSecretSettingKey(row.key) ? !!row.value : row.value;
+      // acc[row.key] = isSecretSettingKey(row.key) ? !!row.value : row.value;
+      acc[row.key] = isSecretSettingKey(row.key)
+        ? redactSecretValue(row.value)
+        : row.value;
       return acc;
     }, {});
 
@@ -59,7 +72,10 @@ export class AppSettingsService {
       message: 'Setting successfully retrieved.',
       data: {
         key: row[0].key,
-        value: isSecretSettingKey(row[0].key) ? !!row[0].value : row[0].value,
+        // value: isSecretSettingKey(row[0].key) ? !!row[0].value : row[0].value,
+        value: isSecretSettingKey(row[0].key)
+          ? redactSecretValue(row[0].value)
+          : row[0].value,
       },
     };
   }
@@ -84,7 +100,11 @@ export class AppSettingsService {
 
     // ← TAMBAH: simpan before jika update, null jika insert baru
     const beforeValue = existing[0]
-      ? { key: existing[0].key, value: existing[0].value }
+      ? // ? { key: existing[0].key, value: existing[0].value }
+        {
+          key: existing[0].key,
+          value: redactForAudit(existing[0].key, existing[0].value),
+        }
       : null;
 
     if (existing[0]) {
@@ -112,7 +132,8 @@ export class AppSettingsService {
       entity: 'appSettings',
       entityId: null,
       before: beforeValue,
-      after: { key: dto.key, value: dto.value },
+      // after: { key: dto.key, value: dto.value },
+      after: { key: dto.key, value: redactForAudit(dto.key, dto.value) },
       ipAddress: ipAddress ?? null,
     });
 
@@ -142,7 +163,8 @@ export class AppSettingsService {
       );
 
     const beforeMap = Object.fromEntries(
-      beforeRows.map((r) => [r.key, r.value]),
+      // beforeRows.map((r) => [r.key, r.value]),
+      beforeRows.map((r) => [r.key, redactForAudit(r.key, r.value)]),
     );
 
     // 2. Satu upsert sekaligus (1 query)
@@ -168,7 +190,10 @@ export class AppSettingsService {
       entity: 'appSettings',
       entityId: null,
       before: beforeMap,
-      after: Object.fromEntries(dto.settings.map((s) => [s.key, s.value])),
+      // after: Object.fromEntries(dto.settings.map((s) => [s.key, s.value])),
+      after: Object.fromEntries(
+        dto.settings.map((s) => [s.key, redactForAudit(s.key, s.value)]),
+      ),
       ipAddress: ipAddress ?? null,
     });
 
@@ -215,7 +240,11 @@ export class AppSettingsService {
       action: AUDIT_ACTIONS.UPDATE_APP_SETTINGS,
       entity: 'appSettings',
       entityId: null,
-      before: { key: existing[0].key, value: existing[0].value },
+      // before: { key: existing[0].key, value: existing[0].value },
+      before: {
+        key: existing[0].key,
+        value: redactForAudit(existing[0].key, existing[0].value),
+      },
       after: null,
       ipAddress: ipAddress ?? null,
     });

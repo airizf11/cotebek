@@ -552,7 +552,14 @@ export class ReportsExcelService {
 
     ws.views = [{ showGridLines: false, state: 'frozen', ySplit: 7 }];
 
-    ws.columns = [{ width: 10 }, { width: 42 }, { width: 20 }, { width: 18 }];
+    // ws.columns = [{ width: 10 }, { width: 42 }, { width: 20 }, { width: 18 }];
+    ws.columns = [
+      { width: 10 },
+      { width: 42 },
+      { width: 20 },
+      { width: 12 },
+      { width: 18 },
+    ];
 
     this.addSheetHeader(
       ws,
@@ -562,11 +569,14 @@ export class ReportsExcelService {
 
     const headerRow = 7;
 
-    ['Rank', 'Item', 'Quantity Sold', 'Share'].forEach((value, index) => {
-      const cell = ws.getCell(headerRow, index + 1);
-      cell.value = value;
-      this.styleTableHeader(cell);
-    });
+    // ['Rank', 'Item', 'Quantity Sold', 'Share'].forEach((value, index) => {
+    ['Rank', 'Item', 'Quantity Sold', 'Unit', 'Share'].forEach(
+      (value, index) => {
+        const cell = ws.getCell(headerRow, index + 1);
+        cell.value = value;
+        this.styleTableHeader(cell);
+      },
+    );
 
     const totalSold = items.reduce(
       (sum, item) => sum + Number(item.totalSold || 0),
@@ -580,7 +590,9 @@ export class ReportsExcelService {
       ws.getCell(row, 1).value = index + 1;
       ws.getCell(row, 2).value = item.itemName;
       ws.getCell(row, 3).value = quantity;
-      ws.getCell(row, 4).value = totalSold === 0 ? 0 : quantity / totalSold;
+      // ws.getCell(row, 4).value = totalSold === 0 ? 0 : quantity / totalSold;
+      ws.getCell(row, 4).value = item.unit || '-';
+      ws.getCell(row, 5).value = totalSold === 0 ? 0 : quantity / totalSold;
 
       ws.getCell(row, 4).numFmt = '0.0%';
 
@@ -598,7 +610,7 @@ export class ReportsExcelService {
     if (items.length > 0) {
       ws.autoFilter = {
         from: `A${headerRow}`,
-        to: `D${headerRow + items.length}`,
+        to: `E${headerRow + items.length}`,
       };
     }
 
@@ -849,13 +861,20 @@ export class ReportsExcelService {
 
     if (assets.length === 0) {
       ws.mergeCells(`A${headerRow + 1}:E${headerRow + 1}`);
-      ws.getCell(headerRow + 1).value = 'Belum ada aset tercatat.';
-      ws.getCell(headerRow + 1).font = {
+
+      // V1
+      /* ws.getCell(headerRow + 1).value = 'Belum ada aset tercatat.';
+      ws.getCell(headerRow + 1).font = { */
+
+      // V2
+      ws.getCell(`A${headerRow + 1}`).value = 'Belum ada aset tercatat.';
+      ws.getCell(`A${headerRow + 1}`).font = {
         size: 9,
         color: { argb: this.COLORS.muted },
         italic: true,
       };
-      ws.getCell(headerRow + 1).alignment = { horizontal: 'center' };
+      // ws.getCell(headerRow + 1).alignment = { horizontal: 'center' };
+      ws.getCell(`A${headerRow + 1}`).alignment = { horizontal: 'center' };
     }
 
     const total = assets.reduce((sum, a) => sum + a.depreciationThisPeriod, 0);
@@ -1136,6 +1155,7 @@ export class ReportsExcelService {
       ADJUSTMENT: 'Penyesuaian',
       FUND_OUT: 'Modal Keluar',
       OTHER: 'Lainnya',
+      INVENTORY_PURCHASE: 'Pembelian Stok',
     };
 
     return labels[category] ?? category;

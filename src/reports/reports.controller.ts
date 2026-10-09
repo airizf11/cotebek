@@ -10,8 +10,8 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { OrdersReportsService } from './orders-reports.service';
 import { TransactionsReportsService } from './transactions-reports.service';
 import { NetProfitService } from './net-profit.service';
-import { AppSettingsService } from 'src/app-settings/app-settings.service';
-import { ReportsExcelService } from './reports-excel.service';
+// import { AppSettingsService } from 'src/app-settings/app-settings.service';
+// import { ReportsExcelService } from './reports-excel.service';
 import { ReportsPdfService } from './reports-pdf.service';
 import { ReportQueryDto } from './dto/report-query.dto';
 import { StaffActivityReportsService } from './staff-activity-reports.service';
@@ -19,6 +19,7 @@ import { ExportReportQueryDto } from './dto/export-report-query.dto';
 import { CustomersService } from 'src/customers/customers.service';
 import { ReportThemeService } from 'src/app-settings/report-theme.service';
 import { OrderDurationReportsService } from './order-duration-reports.service';
+import { ReportExportService } from './export/report-export.service';
 
 @ApiTags('Reports')
 @ApiSecurity('ApiKey')
@@ -31,13 +32,14 @@ export class ReportsController {
     private readonly ordersReportsService: OrdersReportsService,
     private readonly transactionsReportsService: TransactionsReportsService,
     private readonly netProfitService: NetProfitService,
-    private readonly reportsExcelService: ReportsExcelService,
+    // private readonly reportsExcelService: ReportsExcelService,
     private readonly reportsPdfService: ReportsPdfService,
-    private readonly appSettingsService: AppSettingsService,
+    // private readonly appSettingsService: AppSettingsService,
     private readonly staffActivityReportsService: StaffActivityReportsService,
     private readonly customersService: CustomersService,
     private readonly reportThemeService: ReportThemeService,
     private readonly orderDurationReportsService: OrderDurationReportsService,
+    private readonly reportExportService: ReportExportService,
   ) {}
 
   @Get('summary')
@@ -163,6 +165,20 @@ export class ReportsController {
     );
   }
 
+  @Get('payment-method-breakdown')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  getPaymentMethodBreakdown(
+    @Req() request: any,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.transactionsReportsService.getPaymentMethodBreakdown(
+      request.appInfo.id,
+      startDate,
+      endDate,
+    );
+  }
+
   @Get('cash-flow-trend')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   getCashFlowTrend(
@@ -282,6 +298,13 @@ export class ReportsController {
   }
 
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  @Get('export/sections')
+  async exportSections(@Req() req: any) {
+    const data = await this.reportExportService.listSections(req.appInfo.id);
+    return { message: 'Export sections retrieved.', data };
+  }
+
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   @Get('export')
   async exportReport(
     @Req() req: any,
@@ -293,6 +316,7 @@ export class ReportsController {
       endDate,
       compareStartDate,
       compareEndDate,
+      sections,
       format = 'xlsx',
     } = query;
     const appId = req.appInfo.id;
@@ -322,7 +346,8 @@ export class ReportsController {
       return res.send(buffer);
     }
 
-    const buffer = await this.reportsExcelService.generate(
+    // V1
+    /* const buffer = await this.reportsExcelService.generate(
       appId,
       // businessName,
       theme,
@@ -330,12 +355,29 @@ export class ReportsController {
       endDate,
       compareStartDate,
       compareEndDate,
-    );
+    ); */
+
+    // V2
+    const { buffer, contentType, extension } =
+      await this.reportExportService.exportXlsx({
+        appId,
+        businessName: theme.businessName,
+        startDate,
+        endDate,
+        sections,
+        compareStartDate,
+        compareEndDate,
+      });
 
     res.set({
-      'Content-Type':
+      // V1
+      /* 'Content-Type':
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="Laporan_${safeName}_${startDate}_${endDate}.xlsx"`,
+      'Content-Disposition': `attachment; filename="Laporan_${safeName}_${startDate}_${endDate}.xlsx"`, */
+
+      // V2
+      'Content-Type': contentType,
+      'Content-Disposition': `attachment; filename="Laporan_${safeName}_${startDate}_${endDate}.${extension}"`,
     });
     res.send(buffer);
   }

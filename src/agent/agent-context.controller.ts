@@ -1,4 +1,4 @@
-// cotebek/src/agent-context/agent-context.controller.ts
+// cotebek/src/agent/agent-context.controller.ts
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { DualAuthGuard } from 'src/auth/dual-auth/dual-auth.guard';
 import { RolesGuard } from 'src/common/guards/roles.guard';

@@ -1,4 +1,4 @@
-// cotebek/src/agent-webhook/agent-webhook.service.ts
+// cotebek/src/agent/agent-webhook.service.ts
 import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { AppSettingsService } from 'src/app-settings/app-settings.service';
@@ -26,6 +26,11 @@ export class AgentWebhookService {
       );
       if (!url) return;
 
+      if (!this.isAllowedUrl(url)) {
+        this.logger.warn(`Agent webhook URL not allowed for app ${appId}`);
+        return;
+      }
+
       const enabled = await this.appSettingsService.getValue<boolean>(
         appId,
         SETTINGS_KEYS.HERMES_WEBHOOK_ENABLED,
@@ -35,7 +40,7 @@ export class AgentWebhookService {
 
       const secret = await this.appSettingsService.getValue<string>(
         appId,
-        SETTINGS_KEYS.HERMES_WEBHOOK_SECRET,
+        SETTINGS_KEYS.HERMES_WEBHOOK_HMAC_SECRET,
       );
 
       const body = JSON.stringify({
@@ -58,17 +63,37 @@ export class AgentWebhookService {
         headers['X-Hub-Signature-256'] = `sha256=${hmac}`;
       }
 
-      const res = await fetch(url, { method: 'POST', headers, body });
+      const res = await fetch(url, {
+        method: 'POST',
+        headers,
+        body,
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
+      });
       if (!res.ok) {
         this.logger.warn(
-          `Agent webhook non-OK (${res.status}) untuk app ${appId}`,
+          `Agent webhook returned non-OK (${res.status}) for app ${appId}`,
         );
       }
     } catch (err) {
       this.logger.error(
-        'Agent webhook push gagal',
+        'Agent webhook push failed',
         err instanceof Error ? err.stack : String(err),
       );
+    }
+  }
+
+  private isAllowedUrl(raw: string): boolean {
+    try {
+      const u = new URL(raw);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+      const allowed = (process.env.HERMES_WEBHOOK_ALLOWED_HOSTS ?? '')
+        .split(',')
+        .map((h) => h.trim().toLowerCase())
+        .filter(Boolean);
+      return allowed.includes(u.hostname.toLowerCase());
+    } catch {
+      return false;
     }
   }
 }

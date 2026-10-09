@@ -3,23 +3,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import { eq, and, gte, lte, sum, count, desc, SQL } from 'drizzle-orm';
+import { eq, and, sum, count, desc } from 'drizzle-orm';
 import { buildWibDateFilters } from 'src/common/utils/timezone.util';
 
 @Injectable()
 export class StaffActivityReportsService {
   constructor(@Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>) {}
-
-  /* private buildDateFilters(
-    column: any,
-    startDate?: string,
-    endDate?: string,
-  ): SQL[] {
-    const filters: SQL[] = [];
-    if (startDate) filters.push(gte(column, new Date(startDate)));
-    if (endDate) filters.push(lte(column, new Date(endDate + 'T23:59:59')));
-    return filters;
-  } */
 
   async getStaffOrderActivity(
     appId: string,

@@ -17,11 +17,11 @@ export class AgentWebhookController {
     await this.agentWebhookService.push(req.appInfo.id, {
       eventType: 'WEBHOOK_TEST',
       entity: 'system',
-      after: { message: 'Test koneksi dari coteadmin.' },
+      after: { message: 'Connection test from coteadmin.' },
     });
     return {
       message:
-        'Test event terkirim -- cek Hermes/Telegram untuk konfirmasi diterima.',
+        'Test event sent -- check Hermes/Telegram to confirm it was received.',
     };
   }
 }

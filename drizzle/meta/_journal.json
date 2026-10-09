@@ -260,6 +260,41 @@
       "when": 1789809185166,
       "tag": "0036_living_nightmare",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1790073062158,
+      "tag": "0037_known_skin",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1790580322557,
+      "tag": "0038_slippery_hydra",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1790582578557,
+      "tag": "0039_tranquil_shinko_yamashiro",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1790666196099,
+      "tag": "0040_flawless_roulette",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1790987654256,
+      "tag": "0041_concerned_turbo",
+      "breakpoints": true
     }
   ]
 }

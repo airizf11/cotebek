@@ -40,6 +40,11 @@ import { PushSubscriptionService } from 'src/notifications/push-subscription.ser
 import { PushSenderService } from 'src/notifications/push-sender.service';
 import { SubscribePushDto } from 'src/notifications/dto/subscribe-push.dto';
 import { AgentWebhookService } from 'src/agent/agent-webhook.service';
+import { ChannelDispatcherService } from 'src/notification-channels/channel-dispatcher.service';
+import {
+  orderReadyPush,
+  orderStatusWhatsapp,
+} from 'src/common/templates/message-templates';
 
 // Status transition rules
 // V1
@@ -70,6 +75,32 @@ function buildAllowedTransitions(
   return transitions;
 }
 
+function normalizePhone(raw: string): string | null {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return null;
+  if (digits.startsWith('62')) return digits;
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('8')) return `62${digits}`;
+  return digits;
+}
+
+/* function buildOrderWhatsappText(
+  customerName: string | null,
+  orderNumber: string,
+  status: string,
+  businessName: string,
+): string {
+  const hello = customerName ? `Halo ${customerName}` : 'Halo';
+  const lines: Record<string, string> = {
+    RECEIVED: `pesanan ${orderNumber} sudah kami terima. Terima kasih!`,
+    IN_PROCESS: `pesanan ${orderNumber} sedang kami proses.`,
+    READY: `pesanan ${orderNumber} sudah siap diambil. Silakan datang ya!`,
+    DONE: `pesanan ${orderNumber} sudah selesai. Terima kasih sudah memakai jasa kami!`,
+    CANCELLED: `pesanan ${orderNumber} dibatalkan. Hubungi kami jika ada pertanyaan.`,
+  };
+  return `${hello}, ${lines[status] ?? `status pesanan ${orderNumber}: ${status}.`}\n– ${businessName}`;
+} */
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -83,6 +114,7 @@ export class OrdersService {
     private pushSubscriptionService: PushSubscriptionService,
     private pushSenderService: PushSenderService,
     private agentWebhookService: AgentWebhookService,
+    private channelDispatcher: ChannelDispatcherService,
   ) {}
 
   private async resolveTeamMemberId(
@@ -368,6 +400,8 @@ export class OrdersService {
               description: `Sales for ${orderNumber}`,
               referenceId: orderId,
               createdAt: txCreatedAt,
+              handledBy: handledBy ?? null,
+              teamMemberId,
             });
           }
 
@@ -587,6 +621,7 @@ export class OrdersService {
     teamMemberId?: string,
     userId?: string | null,
     ipAddress?: string | null,
+    paidAt?: string,
   ) {
     const order = await this.db
       .select()
@@ -602,13 +637,21 @@ export class OrdersService {
     }
 
     const finalMethod = paymentMethod ?? order[0].paymentMethod;
+    const effectivePaidAt = paidAt ? new Date(paidAt) : new Date();
+
+    const resolvedTeamMemberId = await this.resolveTeamMemberId(
+      appId,
+      teamMemberId,
+      userId,
+    );
 
     const updated = await this.db.transaction(async (tx) => {
       const result = await tx
         .update(schema.orders)
         .set({
           paymentStatus: 'PAID',
-          paidAt: new Date(),
+          // paidAt: new Date(),
+          paidAt: effectivePaidAt,
           paymentMethod: finalMethod,
         })
         .where(
@@ -631,6 +674,9 @@ export class OrdersService {
         paymentMethod: finalMethod,
         description: `Sales for ${order[0].orderNumber}`,
         referenceId: id,
+        createdAt: effectivePaidAt,
+        handledBy: userId ?? null,
+        teamMemberId: resolvedTeamMemberId,
       });
 
       return result[0];
@@ -642,11 +688,11 @@ export class OrdersService {
       );
     }
 
-    const resolvedTeamMemberId = await this.resolveTeamMemberId(
+    /* const resolvedTeamMemberId = await this.resolveTeamMemberId(
       appId,
       teamMemberId,
       userId,
-    );
+    ); */
 
     await this.auditService.log({
       appId,
@@ -731,7 +777,7 @@ export class OrdersService {
         finalAmount !== null &&
         Number(finalAmount) > 0
       ) {
-        // Soft-delete transaksi SALES asli — biar gak numpuk lagi di
+        /* // Soft-delete transaksi SALES asli — biar gak numpuk lagi di
         // payment-method/income stats seolah masih order aktif
         await tx
           .update(schema.transactions)
@@ -742,7 +788,7 @@ export class OrdersService {
               eq(schema.transactions.category, 'SALES'),
               eq(schema.transactions.type, 'IN'),
             ),
-          );
+          ); */
 
         await this.transactionsService.recordInternal(tx, {
           appId,
@@ -788,13 +834,30 @@ export class OrdersService {
       // bikin response ke kasir jadi lambat atau ke-throw error.
       this.pushSenderService
         .notifyOrder(id, {
-          title: 'Pesanan Siap Diambil! 🎉',
-          body: `Order ${order[0].orderNumber} sudah siap, silakan diambil.`,
+          // V1
+          /* title: 'Pesanan Siap Diambil! 🎉',
+          body: `Order ${order[0].orderNumber} sudah siap, silakan diambil.`, */
+
+          // V2
+          ...orderReadyPush({ orderNumber: order[0].orderNumber }),
+
           url: `/track/${order[0].trackingToken}`,
         })
         .catch((err) =>
           this.logger.error('Failed to dispatch push notification', err),
         );
+    }
+
+    // auto send wa updet
+    const autoSendWa = await this.appSettingsService.getValue<boolean>(
+      appId,
+      'wa_auto_send_order_status',
+      false,
+    );
+    if (autoSendWa && (dto.status === 'READY' || dto.status === 'DONE')) {
+      this.sendOrderWhatsapp(appId, id).catch((err) =>
+        this.logger.error('Failed to send WhatsApp order update', err),
+      );
     }
 
     this.agentWebhookService.push(appId, {
@@ -809,6 +872,104 @@ export class OrdersService {
       message: `Order status updated to ${dto.status}.`,
       data: { id, status: dto.status },
     };
+  }
+
+  async sendOrderWhatsapp(
+    appId: string,
+    id: string,
+    actor?: { userId?: string | null; ipAddress?: string | null },
+  ): Promise<{ sent: boolean; reason?: string }> {
+    const rows = await this.db
+      .select({
+        orderNumber: schema.orders.orderNumber,
+        status: schema.orders.status,
+        customerName: schema.customers.name,
+        customerPhone: schema.customers.phone,
+      })
+      .from(schema.orders)
+      .leftJoin(
+        schema.customers,
+        eq(schema.orders.customerId, schema.customers.id),
+      )
+      .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)))
+      .limit(1);
+
+    const order = rows[0];
+    if (!order) throw new NotFoundException('Order not found.');
+    if (!order.customerPhone)
+      return { sent: false, reason: 'NO_CUSTOMER_PHONE' };
+
+    const phone = normalizePhone(order.customerPhone);
+    if (!phone) return { sent: false, reason: 'INVALID_PHONE' };
+
+    const instanceName = await this.appSettingsService.getValue<string>(
+      appId,
+      'whatsapp_instance_name',
+    );
+    if (!instanceName) return { sent: false, reason: 'WHATSAPP_NOT_CONNECTED' };
+
+    const businessName = await this.appSettingsService.getValue<string>(
+      appId,
+      'business_name',
+      'kami',
+    );
+
+    /* await this.channelDispatcher.send(
+      'whatsapp',
+      phone,
+
+      // V1
+      buildOrderWhatsappText(
+        order.customerName,
+        order.orderNumber,
+        order.status,
+        businessName,
+      ),
+
+      // V2
+      orderStatusWhatsapp({
+        customerName: order.customerName,
+        orderNumber: order.orderNumber,
+        status: order.status,
+        businessName,
+      }),
+
+      { instanceName },
+    ); */
+
+    try {
+      await this.channelDispatcher.send(
+        'whatsapp',
+        phone,
+        orderStatusWhatsapp({
+          customerName: order.customerName,
+          orderNumber: order.orderNumber,
+          status: order.status,
+          businessName,
+        }),
+        { instanceName },
+      );
+    } catch {
+      return { sent: false, reason: 'SEND_FAILED' };
+    }
+
+    if (actor) {
+      await this.auditService.log({
+        appId,
+        userId: actor.userId ?? null,
+        action: AUDIT_ACTIONS.SEND_ORDER_WHATSAPP,
+        entity: 'orders',
+        entityId: id,
+        after: {
+          orderNumber: order.orderNumber,
+          status: order.status,
+          sentTo: phone,
+        },
+        ipAddress: actor.ipAddress ?? null,
+      });
+    }
+
+    return { sent: true };
   }
 
   async getActiveOrders(appId: string) {

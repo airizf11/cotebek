@@ -7,6 +7,7 @@ import {
   MaxLength,
   Min,
   IsBoolean,
+  IsIn,
 } from 'class-validator';
 
 export class UpdateItemDto {
@@ -35,6 +36,15 @@ export class UpdateItemDto {
   @IsString()
   @MaxLength(100)
   category?: string;
+
+  @IsOptional()
+  @IsIn(['SERVICE', 'GOOD'])
+  type?: 'SERVICE' | 'GOOD';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  unit?: string;
 
   @IsOptional()
   @IsBoolean()

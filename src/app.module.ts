@@ -31,6 +31,9 @@ import { AssetsModule } from './assets/assets.module';
 import { PlatformStatsModule } from './platform-stats/platform-stats.module';
 import { NotificationChannelsModule } from './notification-channels/notification-channels.module';
 import { AgentModule } from './agent/agent.module';
+import { CashClosingsModule } from './cash-closings/cash-closings.module';
+import { ProductFeedbackModule } from './product-feedback/product-feedback.module';
+import { AgentWhatsappModule } from './agent/agent-whatsapp.module';
 
 @Module({
   imports: [
@@ -78,6 +81,9 @@ import { AgentModule } from './agent/agent.module';
     PlatformStatsModule,
     NotificationChannelsModule,
     AgentModule,
+    CashClosingsModule,
+    ProductFeedbackModule,
+    AgentWhatsappModule,
   ],
   controllers: [AppController],
   providers: [

@@ -14,8 +14,9 @@ import {
   desc,
   sql,
   isNotNull,
-  SQL,
   isNull,
+  asc,
+  inArray,
 } from 'drizzle-orm';
 import { AppSettingsService } from 'src/app-settings/app-settings.service';
 import { SETTINGS_KEYS } from 'src/common/constants/settings.constant';
@@ -72,9 +73,11 @@ export class OrdersReportsService {
       .select({
         itemName: schema.orderItems.itemName,
         totalSold: sum(schema.orderItems.qty),
+        unit: sql<string | null>`MAX(${schema.items.unit})`,
       })
       .from(schema.orderItems)
       .innerJoin(schema.orders, eq(schema.orderItems.orderId, schema.orders.id))
+      .leftJoin(schema.items, eq(schema.orderItems.itemId, schema.items.id))
       .where(and(...filters))
       .groupBy(schema.orderItems.itemName)
       .orderBy(desc(sum(schema.orderItems.qty)))
@@ -85,6 +88,7 @@ export class OrdersReportsService {
       data: result.map((item) => ({
         itemName: item.itemName,
         totalSold: Number(item.totalSold || 0),
+        unit: item.unit || null,
       })),
     };
   }
@@ -167,9 +171,20 @@ export class OrdersReportsService {
   async getPaymentMethods(appId: string, startDate?: string, endDate?: string) {
     const filters = [
       eq(schema.transactions.appId, appId),
+      eq(schema.transactions.type, 'IN'),
       eq(schema.transactions.paymentStatus, 'PAID'),
-      eq(schema.transactions.category, 'SALES'),
+      // eq(schema.transactions.category, 'SALES'),
       isNull(schema.transactions.deletedAt), // del filtered
+
+      // V1
+      /* ne(schema.transactions.category, 'ADJUSTMENT'),
+      ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate), */
+
+      // V2
+      // ne(schema.orders.status, 'CANCELLED'),
+      // eq(schema.orders.paymentStatus, 'PAID'),
+      // ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
+
       ne(schema.transactions.category, 'ADJUSTMENT'),
       ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
@@ -180,6 +195,7 @@ export class OrdersReportsService {
         totalCount: count(schema.transactions.id),
       })
       .from(schema.transactions)
+      // .innerJoin(schema.orders, eq(schema.transactions.referenceId, schema.orders.id))
       .where(and(...filters))
       .groupBy(schema.transactions.paymentMethod)
       .orderBy(desc(count(schema.transactions.id)));
@@ -461,6 +477,93 @@ export class OrdersReportsService {
         totalOrders: Number(r.totalOrders),
         totalSpent: Number(r.totalSpent || 0),
       })),
+    };
+  }
+
+  async getDailyReportOrders(appId: string, dateStr: string) {
+    const [yesterdayOrders, inProcessOrders, unpaidOrders] = await Promise.all([
+      this.db
+        .select({
+          orderNumber: schema.orders.orderNumber,
+          customerName: schema.customers.name,
+          finalAmount: schema.orders.finalAmount,
+          paymentStatus: schema.orders.paymentStatus,
+          status: schema.orders.status,
+        })
+        .from(schema.orders)
+        .leftJoin(
+          schema.customers,
+          eq(schema.orders.customerId, schema.customers.id),
+        )
+        .where(
+          and(
+            eq(schema.orders.appId, appId),
+            ne(schema.orders.status, 'CANCELLED'),
+            ...buildWibDateFilters(schema.orders.createdAt, dateStr, dateStr),
+          ),
+        )
+        .orderBy(asc(schema.orders.createdAt)),
+
+      this.db
+        .select({
+          orderNumber: schema.orders.orderNumber,
+          customerName: schema.customers.name,
+          status: schema.orders.status,
+          dueDate: schema.orders.dueDate,
+        })
+        .from(schema.orders)
+        .leftJoin(
+          schema.customers,
+          eq(schema.orders.customerId, schema.customers.id),
+        )
+        .where(
+          and(
+            eq(schema.orders.appId, appId),
+            inArray(schema.orders.status, ['RECEIVED', 'IN_PROCESS', 'READY']),
+          ),
+        )
+        .orderBy(asc(schema.orders.dueDate)),
+
+      this.db
+        .select({
+          orderNumber: schema.orders.orderNumber,
+          customerName: schema.customers.name,
+          finalAmount: schema.orders.finalAmount,
+          createdAt: schema.orders.createdAt,
+        })
+        .from(schema.orders)
+        .leftJoin(
+          schema.customers,
+          eq(schema.orders.customerId, schema.customers.id),
+        )
+        .where(
+          and(
+            eq(schema.orders.appId, appId),
+            eq(schema.orders.paymentStatus, 'UNPAID'),
+            ne(schema.orders.status, 'CANCELLED'),
+          ),
+        )
+        .orderBy(asc(schema.orders.createdAt)),
+    ]);
+
+    return {
+      message: 'Daily report order data successfully retrieved.',
+      data: {
+        yesterdayOrders: yesterdayOrders.map((o) => ({
+          ...o,
+          finalAmount: Number(o.finalAmount || 0),
+          customerName: o.customerName ?? 'Tanpa nama',
+        })),
+        inProcessOrders: inProcessOrders.map((o) => ({
+          ...o,
+          customerName: o.customerName ?? 'Tanpa nama',
+        })),
+        unpaidOrders: unpaidOrders.map((o) => ({
+          ...o,
+          finalAmount: Number(o.finalAmount || 0),
+          customerName: o.customerName ?? 'Tanpa nama',
+        })),
+      },
     };
   }
 }

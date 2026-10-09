@@ -29,6 +29,7 @@ type Summary = {
 type TopItem = {
   itemName: string;
   totalSold: number;
+  unit?: string | null;
 };
 
 type TrendPoint = {
@@ -142,7 +143,14 @@ export class ReportsPdfService {
     ]);
 
     const topExpenses = transactionDetailRes.data
-      .filter((t: any) => t.type === 'OUT')
+      // .filter((t: any) => t.type === 'OUT')
+      .filter(
+        (t: any) =>
+          t.type === 'OUT' &&
+          t.category !== 'CAPEX' &&
+          t.category !== 'ADJUSTMENT' &&
+          t.category !== 'INVENTORY_PURCHASE',
+      )
       .sort((a: any, b: any) => b.amount - a.amount)
       .slice(0, 10);
 
@@ -1157,13 +1165,18 @@ export class ReportsPdfService {
             rank === 1 ? C.gold : C.blue,
           );
 
-          drawText(`${item.totalSold}x`, 470, itemY + 4, {
-            size: 8,
-            color: C.text,
-            font: 'Helvetica-Bold',
-            width: 45,
-            align: 'right',
-          });
+          drawText(
+            `${item.totalSold}${item.unit ? ' ' + item.unit : 'x'}`,
+            470,
+            itemY + 4,
+            {
+              size: 8,
+              color: C.text,
+              font: 'Helvetica-Bold',
+              width: 45,
+              align: 'right',
+            },
+          );
 
           itemY += 25;
         });

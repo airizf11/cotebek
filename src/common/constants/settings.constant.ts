@@ -14,6 +14,10 @@ export const SETTINGS_KEYS = {
 
   // Localization
   TIMEZONE: 'timezone', // 'Asia/Jakarta'
+  LANGUAGE: 'language',
+
+  // Contacts
+  OWNER_WHATSAPP_NUMBER: 'owner_whatsapp_number',
 
   // Laundry-specific
   DEFAULT_DUE_DAYS: 'default_due_days', // 2 (hari)
@@ -29,8 +33,10 @@ export const SETTINGS_KEYS = {
 
   // Agent / Integrasi AI
   HERMES_WEBHOOK_URL: 'hermes_webhook_url',
-  HERMES_WEBHOOK_SECRET: 'hermes_webhook_secret',
+  HERMES_WEBHOOK_HMAC_SECRET: 'hermes_webhook_hmac_secret',
   HERMES_WEBHOOK_ENABLED: 'hermes_webhook_enabled',
+  AI_BRIEFING_ENABLED: 'ai_briefing_enabled',
+  AGENT_TRIGGER_PREFIX: 'agent_trigger_prefix',
 } as const;
 
 export type SettingsKey = (typeof SETTINGS_KEYS)[keyof typeof SETTINGS_KEYS];

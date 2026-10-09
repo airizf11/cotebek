@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "user_apps_user_app_unique" ON "user_apps" USING btree ("user_id","app_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "user_email_lower_unique" ON "user" USING btree (lower("email"));

@@ -50,6 +50,8 @@ export class TransactionsService {
       description?: string;
       referenceId?: string;
       createdAt?: Date;
+      handledBy?: string | null;
+      teamMemberId?: string | null;
     },
   ) {
     // V1
@@ -74,6 +76,9 @@ export class TransactionsService {
         description: params.description,
         referenceId: params.referenceId,
         txNumber,
+        handledBy: params.handledBy ?? null,
+        teamMemberId: params.teamMemberId ?? null,
+        paidAt: params.createdAt ?? new Date(),
         createdAt: params.createdAt,
       })
       .returning();
@@ -249,6 +254,33 @@ export class TransactionsService {
     if (!record[0]) throw new NotFoundException('Transaction not found.');
     if (record[0].deletedAt) {
       throw new BadRequestException('Transaction already deleted.');
+    }
+
+    // closing lock
+    if (record[0].paidAt) {
+      const closing = await this.db
+        .select({ id: schema.cashClosings.id })
+        .from(schema.cashClosings)
+        .where(
+          and(
+            eq(schema.cashClosings.appId, appId),
+            lte(schema.cashClosings.periodStart, record[0].paidAt),
+            gte(schema.cashClosings.periodEnd, record[0].paidAt),
+          ),
+        )
+        .limit(1);
+
+      if (closing[0]) {
+        if (!reason || reason.trim().length === 0) {
+          throw new BadRequestException(
+            'This transaction is inside a locked cash closing period. A reason is required to delete it.',
+          );
+        }
+        await this.db
+          .update(schema.cashClosings)
+          .set({ hasOverrideAfterLock: true })
+          .where(eq(schema.cashClosings.id, closing[0].id));
+      }
     }
 
     await this.db

@@ -124,6 +124,18 @@ export class AttachmentsService {
     return attachment;
   }
 
+  async findPublicById(appId: string, id: string) {
+    const [attachment] = await this.db
+      .select()
+      .from(schema.attachments)
+      .where(
+        and(eq(schema.attachments.id, id), eq(schema.attachments.appId, appId)),
+      )
+      .limit(1);
+    if (!attachment) throw new NotFoundException('File not found.');
+    return attachment;
+  }
+
   async remove(
     appId: string,
     id: string,

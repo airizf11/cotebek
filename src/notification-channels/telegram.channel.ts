@@ -18,7 +18,11 @@ export class TelegramChannel implements NotificationChannel {
     }
   }
 
-  async send(chatId: string, message: string): Promise<void> {
+  async send(
+    chatId: string,
+    message: string,
+    _meta?: Record<string, string>,
+  ): Promise<void> {
     if (!this.botToken) return;
     try {
       const res = await fetch(
@@ -29,7 +33,8 @@ export class TelegramChannel implements NotificationChannel {
           body: JSON.stringify({
             chat_id: chatId,
             text: message,
-            parse_mode: 'Markdown',
+            // parse_mode: 'Markdown',
+            parse_mode: 'HTML',
           }),
         },
       );
@@ -41,6 +46,42 @@ export class TelegramChannel implements NotificationChannel {
     } catch (err) {
       this.logger.error(
         'Telegram send threw',
+        err instanceof Error ? err.stack : String(err),
+      );
+    }
+  }
+
+  // send foto
+  async sendPhoto(
+    chatId: string,
+    base64Png: string,
+    caption?: string,
+  ): Promise<void> {
+    if (!this.botToken) return;
+    try {
+      const clean = base64Png.replace(/^data:image\/\w+;base64,/, '');
+      const buffer = Buffer.from(clean, 'base64');
+      const form = new FormData();
+      form.append('chat_id', chatId);
+      if (caption) form.append('caption', caption);
+      form.append(
+        'photo',
+        new Blob([buffer], { type: 'image/png' }),
+        'qrcode.png',
+      );
+
+      const res = await fetch(
+        `https://api.telegram.org/bot${this.botToken}/sendPhoto`,
+        { method: 'POST', body: form },
+      );
+      if (!res.ok) {
+        this.logger.error(
+          `Telegram sendPhoto failed (${res.status}): ${await res.text()}`,
+        );
+      }
+    } catch (err) {
+      this.logger.error(
+        'Telegram sendPhoto threw',
         err instanceof Error ? err.stack : String(err),
       );
     }

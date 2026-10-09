@@ -38,6 +38,8 @@ export class ItemsService {
         price: dto.price.toString(),
         cogs: (dto.cogs ?? 0).toString(),
         category: dto.category,
+        type: dto.type,
+        unit: dto.unit,
       })
       .returning();
 
@@ -133,6 +135,8 @@ export class ItemsService {
     if (dto.price !== undefined) updateData.price = dto.price.toString();
     if (dto.cogs !== undefined) updateData.cogs = dto.cogs.toString();
     if (dto.category !== undefined) updateData.category = dto.category;
+    if (dto.type !== undefined) updateData.type = dto.type;
+    if (dto.unit !== undefined) updateData.unit = dto.unit;
     if (dto.isActive !== undefined) updateData.isActive = dto.isActive;
 
     if (Object.keys(updateData).length === 0) {

@@ -52,7 +52,7 @@ export class RolesGuard implements CanActivate {
     // Hard-block: cuma GET, dan cuma ke endpoint yang minimal STAFF udah bisa baca.
     if (apiKeyRole === APP_ROLES.AGENT) {
       if (request.method !== 'GET') {
-        throw new ForbiddenException('Agent key ini read-only.');
+        throw new ForbiddenException('This agent key is read-only.');
       }
       const readableByAgent =
         requiredRoles.includes(APP_ROLES.STAFF) ||

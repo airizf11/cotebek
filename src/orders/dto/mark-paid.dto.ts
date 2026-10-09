@@ -1,5 +1,11 @@
 // cotebek/src/orders/dto/mark-paid.dto.ts
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsDateString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
 
 export class MarkPaidDto {
   @IsOptional()
@@ -10,4 +16,8 @@ export class MarkPaidDto {
   @IsOptional()
   @IsUUID()
   teamMemberId?: string;
+
+  @IsOptional()
+  @IsDateString()
+  paidAt?: string;
 }

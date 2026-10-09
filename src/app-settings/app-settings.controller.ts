@@ -8,11 +8,11 @@ import {
   Param,
   UseGuards,
   Req,
+  Res,
 } from '@nestjs/common';
 import { AppSettingsService } from './app-settings.service';
 import { UpsertSettingDto } from './dto/upsert-setting.dto';
 import { BulkUpsertSettingsDto } from './dto/bulk-upsert-settings.dto';
-// import { ApiKeyGuard } from '../auth/api-key/api-key.guard';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { APP_ROLES } from 'src/common/constants/enums.constant';
@@ -20,6 +20,8 @@ import { RolesGuard } from 'src/common/guards/roles.guard';
 import { DualAuthGuard } from 'src/auth/dual-auth/dual-auth.guard';
 import { SkipThrottle } from '@nestjs/throttler';
 import { ReportThemeService } from './report-theme.service';
+import { AttachmentsService } from 'src/attachments/attachments.service';
+import type { Response } from 'express';
 
 @ApiTags('App Settings')
 @ApiSecurity('ApiKey')
@@ -31,6 +33,7 @@ export class AppSettingsController {
   constructor(
     private readonly appSettingsService: AppSettingsService,
     private readonly reportThemeService: ReportThemeService,
+    private readonly attachmentsService: AttachmentsService,
   ) {}
 
   @Get()
@@ -50,6 +53,7 @@ export class AppSettingsController {
         primaryColor: map.primary_color ?? null,
         websiteUrl: map.website_url ?? null,
         phone: map.business_phone ?? null,
+        hasLogo: !!map.business_logo_attachment_id,
       },
     };
   }
@@ -58,6 +62,27 @@ export class AppSettingsController {
   async getPublicBrandingTheme(@Req() req: any) {
     const data = await this.reportThemeService.resolve(req.appInfo.id);
     return { message: 'Branding theme retrieved.', data };
+  }
+
+  @Get('public/logo')
+  async getPublicLogo(@Req() req: any, @Res() res: Response) {
+    const attachmentId = await this.appSettingsService.getValue<string>(
+      req.appInfo.id,
+      'business_logo_attachment_id',
+    );
+    if (!attachmentId) {
+      res.status(404).json({ message: 'No logo set.' });
+      return;
+    }
+    const attachment = await this.attachmentsService.findPublicById(
+      req.appInfo.id,
+      attachmentId,
+    );
+    res.set({
+      'Content-Type': attachment.mimeType,
+      'Cache-Control': 'public, max-age=3600',
+    });
+    res.sendFile(attachment.storagePath);
   }
 
   @Get(':key')

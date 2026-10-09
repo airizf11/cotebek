@@ -10,6 +10,7 @@ import { TrackingWordsModule } from 'src/common/tracking-words.module';
 import { AppSettingsModule } from 'src/app-settings/app-settings.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { AgentModule } from 'src/agent/agent.module';
+import { NotificationChannelsModule } from 'src/notification-channels/notification-channels.module';
 
 @Module({
   imports: [
@@ -21,8 +22,10 @@ import { AgentModule } from 'src/agent/agent.module';
     AppSettingsModule,
     NotificationsModule,
     AgentModule,
+    NotificationChannelsModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],
+  exports: [OrdersService],
 })
 export class OrdersModule {}

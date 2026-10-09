@@ -1,4 +1,5 @@
 // cotebek/src/database/schema.ts
+import { sql } from 'drizzle-orm';
 import {
   pgTable,
   uuid,
@@ -24,6 +25,7 @@ export const txCategoryEnum = pgEnum('transaction_category', [
   'OTHER',
   'ADJUSTMENT',
   'CAPEX',
+  'INVENTORY_PURCHASE',
 ]);
 export const itemTypeEnum = pgEnum('item_type', ['SERVICE', 'GOOD']);
 export const appRoleEnum = pgEnum('user_role', [
@@ -86,6 +88,18 @@ export const auditActionEnum = pgEnum('audit_action', [
   // Assets
   'CREATE_ASSET',
   'DELETE_ASSET',
+  // Product Feedback
+  'CREATE_PRODUCT_FEEDBACK',
+  'UPDATE_PRODUCT_FEEDBACK_STATUS',
+  'REVEAL_PRODUCT_FEEDBACK_IDENTITY',
+  // Notification channels
+  'CREATE_CHANNEL_LINK_CODE',
+  'LINK_NOTIFICATION_CHANNEL',
+  'CONNECT_WHATSAPP',
+  'UPDATE_NOTIFICATION_SETTING',
+  'SEND_ORDER_WHATSAPP',
+  'UNLINK_NOTIFICATION_CHANNEL',
+  'DISCONNECT_WHATSAPP',
 ]);
 export const genderEnum = pgEnum('gender', ['MALE', 'FEMALE', 'OTHER']);
 export const orderStatusEnum = pgEnum('order_status', [
@@ -120,22 +134,43 @@ export const submissionStatusEnum = pgEnum('submission_status', [
   'APPROVED',
   'REJECTED',
 ]);
+export const feedbackTargetEnum = pgEnum('feedback_target', [
+  'COTE',
+  'BUSINESS',
+]);
+export const feedbackStatusEnum = pgEnum('feedback_status', [
+  'OPEN',
+  'IN_PROGRESS',
+  'DONE',
+]);
+export const feedbackSourceEnum = pgEnum('feedback_source', [
+  'APP',
+  'GOOGLE_FORM',
+]);
 
-export const users = pgTable('user', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  name: text('name'),
-  email: text('email').notNull(),
-  emailVerified: timestamp('emailVerified', { mode: 'date' }),
-  password: text('password'),
-  image: text('image'),
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-    mode: 'date',
-  }).defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
+export const users = pgTable(
+  'user',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name'),
+    email: text('email').notNull(),
+    emailVerified: timestamp('emailVerified', { mode: 'date' }),
+    password: text('password'),
+    image: text('image'),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    emailLowerUnique: uniqueIndex('user_email_lower_unique').on(
+      sql`lower(${table.email})`,
+    ),
+  }),
+);
 
 export const accounts = pgTable(
   'account',
@@ -262,24 +297,33 @@ export const appSubmissions = pgTable('app_submissions', {
   }).defaultNow(),
 });
 
-export const userApps = pgTable('user_apps', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  userId: uuid('user_id')
-    .references(() => users.id)
-    .notNull(),
-  appId: uuid('app_id')
-    .references(() => apps.id)
-    .notNull(),
-  role: appRoleEnum('role').default('USER').notNull(),
-  status: joinStatusEnum('status').default('PENDING').notNull(),
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-    mode: 'date',
-  }).defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
+export const userApps = pgTable(
+  'user_apps',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .references(() => users.id)
+      .notNull(),
+    appId: uuid('app_id')
+      .references(() => apps.id)
+      .notNull(),
+    role: appRoleEnum('role').default('USER').notNull(),
+    status: joinStatusEnum('status').default('PENDING').notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    userAppUnique: uniqueIndex('user_apps_user_app_unique').on(
+      table.userId,
+      table.appId,
+    ),
+  }),
+);
 
 export const teamMembers = pgTable('team_members', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -382,48 +426,66 @@ export const rawMaterials = pgTable('raw_materials', {
   }).defaultNow(),
 });
 
-export const txItems = pgTable('transaction_items', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  transactionId: uuid('transaction_id')
-    .references(() => transactions.id, { onDelete: 'cascade' })
-    .notNull(),
-  rawMaterialId: uuid('raw_material_id').references(() => rawMaterials.id),
-  itemName: text('item_name').notNull(),
-  qty: decimal('qty', { precision: 10, scale: 2 }).notNull(),
-  unit: varchar('unit', { length: 20 }),
-  price: decimal('price', { precision: 15, scale: 2 }).notNull(),
-  subtotal: decimal('subtotal', { precision: 15, scale: 2 }).notNull(),
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-    mode: 'date',
-  }).defaultNow(),
-});
+export const txItems = pgTable(
+  'transaction_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    transactionId: uuid('transaction_id')
+      .references(() => transactions.id, { onDelete: 'cascade' })
+      .notNull(),
+    rawMaterialId: uuid('raw_material_id').references(() => rawMaterials.id),
+    itemName: text('item_name').notNull(),
+    qty: decimal('qty', { precision: 10, scale: 2 }).notNull(),
+    unit: varchar('unit', { length: 20 }),
+    price: decimal('price', { precision: 15, scale: 2 }).notNull(),
+    subtotal: decimal('subtotal', { precision: 15, scale: 2 }).notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+  },
+  (table) => ({
+    transactionIdx: index('transaction_items_tx_idx').on(table.transactionId),
+  }),
+);
 
-export const transactions = pgTable('transactions', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  appId: uuid('app_id')
-    .references(() => apps.id)
-    .notNull(),
-  txNumber: varchar('tx_number', { length: 50 }),
-  type: transactionTypeEnum('type').notNull(),
-  category: txCategoryEnum('category').notNull(),
-  amount: decimal('amount', { precision: 15, scale: 2 }).notNull(),
-  fee: decimal('fee', { precision: 15, scale: 2 }),
-  paymentMethod: varchar('payment_method', { length: 100 }),
-  paymentStatus: paymentStatusEnum('payment_status').default('PAID').notNull(),
-  paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }),
-  dueDate: timestamp('due_date', { withTimezone: true, mode: 'date' }),
-  handledBy: uuid('handled_by').references(() => users.id),
-  teamMemberId: uuid('team_member_id').references(() => teamMembers.id),
-  description: varchar('description', { length: 255 }),
-  referenceId: uuid('reference_id'),
-  metadata: jsonb('metadata'),
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-    mode: 'date',
-  }).defaultNow(),
-  deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
-});
+export const transactions = pgTable(
+  'transactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id')
+      .references(() => apps.id)
+      .notNull(),
+    txNumber: varchar('tx_number', { length: 50 }),
+    type: transactionTypeEnum('type').notNull(),
+    category: txCategoryEnum('category').notNull(),
+    amount: decimal('amount', { precision: 15, scale: 2 }).notNull(),
+    fee: decimal('fee', { precision: 15, scale: 2 }),
+    paymentMethod: varchar('payment_method', { length: 100 }),
+    paymentStatus: paymentStatusEnum('payment_status')
+      .default('PAID')
+      .notNull(),
+    paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }),
+    dueDate: timestamp('due_date', { withTimezone: true, mode: 'date' }),
+    handledBy: uuid('handled_by').references(() => users.id),
+    teamMemberId: uuid('team_member_id').references(() => teamMembers.id),
+    description: varchar('description', { length: 255 }),
+    referenceId: uuid('reference_id'),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
+  },
+  (table) => ({
+    appCreatedIdx: index('transactions_app_created_idx').on(
+      table.appId,
+      table.createdAt,
+    ),
+    referenceIdx: index('transactions_reference_idx').on(table.referenceId),
+  }),
+);
 
 export const assets = pgTable('assets', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -495,82 +557,108 @@ export const customers = pgTable(
   }),
 );
 
-export const orders = pgTable('orders', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  appId: uuid('app_id')
-    .references(() => apps.id)
-    .notNull(),
-  handledBy: uuid('handled_by').references(() => users.id),
-  teamMemberId: uuid('team_member_id').references(() => teamMembers.id),
-  customerId: uuid('customer_id').references(() => customers.id),
-  dueDate: timestamp('due_date', { withTimezone: true, mode: 'date' }),
-  orderNumber: varchar('order_number', { length: 100 }).notNull(),
-  trackingToken: varchar('tracking_token', { length: 40 }).unique(),
-  totalAmount: decimal('total_amount', { precision: 15, scale: 2 }).notNull(),
-  totalCogs: decimal('total_cogs', { precision: 15, scale: 2 }).default('0'),
-  paymentMethod: varchar('payment_method', { length: 100 }),
-  paymentStatus: paymentStatusEnum('payment_status').default('PAID').notNull(),
-  paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }),
-  status: orderStatusEnum('status').default('RECEIVED').notNull(),
-  promoId: uuid('promo_id').references(() => promos.id), // nullable
-  discountAmount: decimal('discount_amount', {
-    precision: 15,
-    scale: 2,
-  }).default('0'),
-  finalAmount: decimal('final_amount', { precision: 15, scale: 2 }), // nullable, diisi saat create
-  metadata: jsonb('metadata'),
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-    mode: 'date',
-  }).defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
-
-export const orderItems = pgTable('order_items', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  orderId: uuid('order_id')
-    .references(() => orders.id)
-    .notNull(),
-  itemId: uuid('item_id').references(() => items.id),
-  itemName: text('item_name').notNull(),
-  qty: decimal('qty', { precision: 10, scale: 2 }).notNull(),
-  price: decimal('price', { precision: 15, scale: 2 }).notNull(),
-  cogs: decimal('cogs', { precision: 15, scale: 2 }).default('0'),
-  subtotal: decimal('subtotal', { precision: 15, scale: 2 }).notNull(),
-  metadata: jsonb('metadata'),
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-    mode: 'date',
-  }).defaultNow(),
-});
-
-export const auditLogs = pgTable('audit_logs', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  appId: uuid('app_id').references(() => apps.id, { onDelete: 'cascade' }),
-  userId: uuid('user_id').references(() => users.id), // nullable — ApiKey-only request tidak ada userId
-  apiKeyId: uuid('api_key_id').references(() => apiKeys.id, {
-    onDelete: 'set null',
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id')
+      .references(() => apps.id)
+      .notNull(),
+    handledBy: uuid('handled_by').references(() => users.id),
+    teamMemberId: uuid('team_member_id').references(() => teamMembers.id),
+    customerId: uuid('customer_id').references(() => customers.id),
+    dueDate: timestamp('due_date', { withTimezone: true, mode: 'date' }),
+    orderNumber: varchar('order_number', { length: 100 }).notNull(),
+    trackingToken: varchar('tracking_token', { length: 40 }).unique(),
+    totalAmount: decimal('total_amount', { precision: 15, scale: 2 }).notNull(),
+    totalCogs: decimal('total_cogs', { precision: 15, scale: 2 }).default('0'),
+    paymentMethod: varchar('payment_method', { length: 100 }),
+    paymentStatus: paymentStatusEnum('payment_status')
+      .default('PAID')
+      .notNull(),
+    paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }),
+    status: orderStatusEnum('status').default('RECEIVED').notNull(),
+    promoId: uuid('promo_id').references(() => promos.id), // nullable
+    discountAmount: decimal('discount_amount', {
+      precision: 15,
+      scale: 2,
+    }).default('0'),
+    finalAmount: decimal('final_amount', { precision: 15, scale: 2 }), // nullable, diisi saat create
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    appCreatedIdx: index('orders_app_created_idx').on(
+      table.appId,
+      table.createdAt,
+    ),
   }),
-  teamMemberId: uuid('team_member_id').references(() => teamMembers.id, {
-    onDelete: 'set null',
+);
+
+export const orderItems = pgTable(
+  'order_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .references(() => orders.id)
+      .notNull(),
+    itemId: uuid('item_id').references(() => items.id),
+    itemName: text('item_name').notNull(),
+    qty: decimal('qty', { precision: 10, scale: 2 }).notNull(),
+    price: decimal('price', { precision: 15, scale: 2 }).notNull(),
+    cogs: decimal('cogs', { precision: 15, scale: 2 }).default('0'),
+    subtotal: decimal('subtotal', { precision: 15, scale: 2 }).notNull(),
+    metadata: jsonb('metadata'),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+  },
+  (table) => ({
+    orderIdx: index('order_items_order_idx').on(table.orderId),
   }),
-  actorType: varchar('actor_type', { length: 10 })
-    .$type<'HUMAN' | 'SYSTEM' | 'SERVICE'>()
-    .notNull()
-    .default('SYSTEM'),
-  action: auditActionEnum('action').notNull(),
-  entity: varchar('entity', { length: 100 }).notNull(), // 'orders' | 'items' | 'userApps' | ...
-  entityId: uuid('entity_id'), // id row yang terpengaruh
-  before: jsonb('before'), // state sebelum (update/delete)
-  after: jsonb('after'), // state sesudah
-  ipAddress: varchar('ip_address', { length: 45 }), // IPv4 max 15, IPv6 max 45
-  createdAt: timestamp('created_at', {
-    withTimezone: true,
-    mode: 'date',
-  }).defaultNow(),
-});
+);
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id').references(() => apps.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id), // nullable — ApiKey-only request tidak ada userId
+    apiKeyId: uuid('api_key_id').references(() => apiKeys.id, {
+      onDelete: 'set null',
+    }),
+    teamMemberId: uuid('team_member_id').references(() => teamMembers.id, {
+      onDelete: 'set null',
+    }),
+    actorType: varchar('actor_type', { length: 10 })
+      .$type<'HUMAN' | 'SYSTEM' | 'SERVICE'>()
+      .notNull()
+      .default('SYSTEM'),
+    action: auditActionEnum('action').notNull(),
+    entity: varchar('entity', { length: 100 }).notNull(), // 'orders' | 'items' | 'userApps' | ...
+    entityId: uuid('entity_id'), // id row yang terpengaruh
+    before: jsonb('before'), // state sebelum (update/delete)
+    after: jsonb('after'), // state sesudah
+    ipAddress: varchar('ip_address', { length: 45 }), // IPv4 max 15, IPv6 max 45
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+  },
+  (table) => ({
+    appCreatedIdx: index('audit_logs_app_created_idx').on(
+      table.appId,
+      table.createdAt,
+    ),
+  }),
+);
 
 export const pushSubscriptions = pgTable('push_subscriptions', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -705,5 +793,85 @@ export const channelLinkCodes = pgTable(
   },
   (table) => ({
     codeUnique: uniqueIndex('channel_link_codes_code_unique').on(table.code),
+  }),
+);
+
+export const cashClosings = pgTable(
+  'cash_closings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id')
+      .references(() => apps.id, { onDelete: 'cascade' })
+      .notNull(),
+    periodStart: timestamp('period_start', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+    periodEnd: timestamp('period_end', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+    createdBy: uuid('created_by').references(() => users.id),
+    teamMemberId: uuid('team_member_id').references(() => teamMembers.id),
+    lines: jsonb('lines')
+      .$type<
+        Array<{
+          method: string;
+          expectedAmount: number;
+          actualAmount: number;
+        }>
+      >()
+      .notNull(),
+    totalExpected: decimal('total_expected', {
+      precision: 15,
+      scale: 2,
+    }).notNull(),
+    totalActual: decimal('total_actual', {
+      precision: 15,
+      scale: 2,
+    }).notNull(),
+    totalDiff: decimal('total_diff', { precision: 15, scale: 2 }).notNull(),
+    note: text('note'),
+    hasOverrideAfterLock: boolean('has_override_after_lock')
+      .default(false)
+      .notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+  },
+  (table) => ({
+    appPeriodIdx: index('cash_closings_app_period_idx').on(
+      table.appId,
+      table.periodStart,
+      table.periodEnd,
+    ),
+  }),
+);
+
+export const productFeedback = pgTable(
+  'product_feedback',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id').references(() => apps.id, { onDelete: 'cascade' }),
+    target: feedbackTargetEnum('target').notNull(),
+    source: feedbackSourceEnum('source').default('APP').notNull(),
+    submittedBy: uuid('submitted_by').references(() => users.id),
+    submittedEmailRaw: varchar('submitted_email_raw', { length: 255 }),
+    submittedRole: varchar('submitted_role', { length: 20 }).notNull(),
+    ratings: jsonb('ratings').$type<Record<string, number>>().default({}),
+    message: text('message'),
+    status: feedbackStatusEnum('status').default('OPEN').notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' })
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    targetIdx: index('product_feedback_target_idx').on(table.target),
+    appIdx: index('product_feedback_app_idx').on(table.appId),
   }),
 );

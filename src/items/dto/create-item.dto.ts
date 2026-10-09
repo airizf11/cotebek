@@ -1,5 +1,13 @@
 // cotebek/src/items/dto/create-item.dto.ts
-import { IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from "class-validator";
+import {
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
 
 export class CreateItemDto {
   @IsString()
@@ -25,4 +33,13 @@ export class CreateItemDto {
   @IsString()
   @MaxLength(100)
   category?: string;
+
+  @IsOptional()
+  @IsIn(['SERVICE', 'GOOD'])
+  type?: 'SERVICE' | 'GOOD';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  unit?: string;
 }

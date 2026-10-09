@@ -38,7 +38,7 @@ export class ItemsController {
   constructor(private readonly itemsService: ItemsService) {}
 
   @Post()
-  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
   @ApiOperation({ summary: 'Create a new item (Owner/Admin only)' })
   @ApiResponse({ status: 201, description: 'Item created.' })
   @ApiResponse({ status: 403, description: 'Forbidden.' })
@@ -70,7 +70,7 @@ export class ItemsController {
 
   // Gunakan PUT atau PATCH bebas, Nest bawaannya PATCH, tapi kita ubah ke PUT aja biar gampang
   @Put(':id')
-  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
   @ApiOperation({ summary: 'Update an item (Owner/Admin only)' })
   @ApiResponse({ status: 200, description: 'Item updated.' })
   @ApiResponse({ status: 403, description: 'Forbidden.' })

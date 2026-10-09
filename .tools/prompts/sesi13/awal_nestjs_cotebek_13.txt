@@ -434,6 +434,8 @@ import { ApiKeysModule } from './api-keys/api-keys.module';
 import { RoleMapModule } from './admin-tools/role-map.module';
 import { AssetsModule } from './assets/assets.module';
 import { PlatformStatsModule } from './platform-stats/platform-stats.module';
+import { NotificationChannelsModule } from './notification-channels/notification-channels.module';
+import { AgentModule } from './agent/agent.module';
 
 @Module({
   imports: [
@@ -479,6 +481,8 @@ import { PlatformStatsModule } from './platform-stats/platform-stats.module';
     RoleMapModule,
     AssetsModule,
     PlatformStatsModule,
+    NotificationChannelsModule,
+    AgentModule,
   ],
   controllers: [AppController],
   providers: [
@@ -521,7 +525,7 @@ export const DRIZZLE = Symbol('drizzle-connection');
 })
 export class DatabaseModule {}';
 
-- '!edit // cotebek/src/database/schema.ts
+- '// cotebek/src/database/schema.ts
 import { pgTable, uuid, varchar, timestamp, jsonb, decimal, boolean, pgEnum, integer, primaryKey, text, uniqueIndex, index } from 'drizzle-orm/pg-core';
 
 export const transactionTypeEnum = pgEnum('transaction_type', ['IN', 'OUT']);
@@ -545,6 +549,10 @@ export const auditActionEnum = pgEnum('audit_action', [
   'REMOVE_MEMBER',
   'INVITE_MEMBER',
   'CREATE_TEAM_MEMBER',
+  'CREATE_APP_SUBMISSION',
+  'APPROVE_APP_SUBMISSION',
+  'REJECT_APP_SUBMISSION',
+  'UPDATE_APP_SUBMISSION',
   // Transactions
   'CREATE_TRANSACTION',
   'MARK_TRANSACTION_PAID',
@@ -661,7 +669,7 @@ export const trackingWords = pgTable('tracking_words', {
 export const apps = pgTable('apps', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: varchar('name', { length: 255 }).notNull(),
-  apiKey: varchar('api_key', { length: 255 }).unique(),
+  apiKey: varchar('api_key', { length: 255 }).unique(), // deprecated
   joinCode: varchar('join_code', { length: 20 }).unique(),
   isActive: boolean('is_active').default(true),
   subscriptionPlan: subscriptionPlanEnum('plan').default('FREE').notNull(),
@@ -683,6 +691,7 @@ export const apiKeys = pgTable('api_keys', {
   key: varchar('key', { length: 255 }).unique(),
   keyHash: varchar('key_hash', { length: 64 }).notNull().unique(),
   keyPrefix: varchar('key_prefix', { length: 16 }).notNull(),
+  role: varchar('role', { length: 20 }), // null, AGENT
   isActive: boolean('is_active').default(true).notNull(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true, mode: 'date' }),
   revokedAt: timestamp('revoked_at', { withTimezone: true, mode: 'date' }),
@@ -862,6 +871,7 @@ export const transactions = pgTable('transactions', {
   paymentStatus: paymentStatusEnum('payment_status').default('PAID').notNull(),
   paidAt: timestamp('paid_at', { withTimezone: true, mode: 'date' }),
   dueDate: timestamp('due_date', { withTimezone: true, mode: 'date' }),
+  handledBy: uuid('handled_by').references(() => users.id),
   teamMemberId: uuid('team_member_id').references(() => teamMembers.id),
   description: varchar('description', { length: 255 }),
   referenceId: uuid('reference_id'),
@@ -1001,6 +1011,9 @@ export const auditLogs = pgTable('audit_logs', {
   apiKeyId: uuid('api_key_id').references(() => apiKeys.id, {
     onDelete: 'set null',
   }),
+  teamMemberId: uuid('team_member_id').references(() => teamMembers.id, {
+    onDelete: 'set null',
+  }),
   actorType: varchar('actor_type', { length: 10 })
     .$type<'HUMAN' | 'SYSTEM' | 'SERVICE'>()
     .notNull()
@@ -1125,7 +1138,31 @@ export const attachments = pgTable('attachments', {
     withTimezone: true,
     mode: 'date',
   }).defaultNow(),
-});';
+});
+
+export const channelLinkCodes = pgTable(
+  'channel_link_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appId: uuid('app_id')
+      .references(() => apps.id, { onDelete: 'cascade' })
+      .notNull(),
+    channel: varchar('channel', { length: 50 }).notNull(),
+    code: varchar('code', { length: 20 }).notNull(),
+    expiresAt: timestamp('expires_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true, mode: 'date' }),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
+  },
+  (table) => ({
+    codeUnique: uniqueIndex('channel_link_codes_code_unique').on(table.code),
+  }),
+);';
 
 # common
 - '// cotebek/src/common/config/env.validation.ts
@@ -3167,7 +3204,7 @@ export class UsersController {
   }
 }';
 
-# !edit ord
+# ord
 - '// cotebek/src/orders/orders.service.ts
 import { BadRequestException, ForbiddenException, HttpException, Inject, Injectable, InternalServerErrorException, Logger, NotFoundException } from '@nestjs/common';
 import { CreateOrderDto } from './dto/create-order.dto';
@@ -3177,7 +3214,7 @@ import * as schema from '../database/schema';
 import { AuditService } from 'src/common/services/audit.service';
 import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
 import { QueryOrderDto } from './dto/query-order.dto';
-import { eq, gte, lte, and, desc, count, sql, ne } from 'drizzle-orm';
+import { eq, gte, lte, and, desc, count, sql, ne, or, ilike } from 'drizzle-orm';
 import { paginate } from 'src/common/utils/paginate.util';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
 import { PromosService } from 'src/promos/promos.service';
@@ -3189,17 +3226,8 @@ import { AppSettingsService } from 'src/app-settings/app-settings.service';
 import { PushSubscriptionService } from 'src/notifications/push-subscription.service';
 import { PushSenderService } from 'src/notifications/push-sender.service';
 import { SubscribePushDto } from 'src/notifications/dto/subscribe-push.dto';
+import { AgentWebhookService } from 'src/agent/agent-webhook.service';
 
-// V1
-/* const ALLOWED_TRANSITIONS: Record<string, string[]> = {
-  RECEIVED: ['IN_PROCESS', 'CANCELLED'],
-  IN_PROCESS: ['READY', 'CANCELLED'],
-  READY: ['DONE', 'CANCELLED'],
-  DONE: [],
-  CANCELLED: [],
-}; */
-
-// V2
 const ORDER_FLOW_PHASES = ['IN_PROCESS', 'READY'];
 
 function buildAllowedTransitions(
@@ -3230,7 +3258,55 @@ export class OrdersService {
     private appSettingsService: AppSettingsService,
     private pushSubscriptionService: PushSubscriptionService,
     private pushSenderService: PushSenderService,
+    private agentWebhookService: AgentWebhookService,
   ) {}
+
+  private async resolveTeamMemberId(
+    appId: string,
+    teamMemberId: string | undefined,
+    handledBy: string | null | undefined,
+  ): Promise<string | null> {
+    if (!teamMemberId) return null;
+
+    const member = await this.db
+      .select()
+      .from(schema.teamMembers)
+      .where(
+        and(
+          eq(schema.teamMembers.id, teamMemberId),
+          eq(schema.teamMembers.appId, appId),
+        ),
+      )
+      .limit(1);
+
+    if (!member[0]) throw new BadRequestException('Team member not found.');
+
+    let callerRole: string | undefined;
+    if (handledBy) {
+      const roleRow = await this.db
+        .select({ role: schema.userApps.role })
+        .from(schema.userApps)
+        .where(
+          and(
+            eq(schema.userApps.userId, handledBy),
+            eq(schema.userApps.appId, appId),
+          ),
+        )
+        .limit(1);
+      callerRole = roleRow[0]?.role;
+    }
+
+    const isSelf = member[0].userId === handledBy;
+    const isUnlinked = member[0].userId === null;
+
+    if (callerRole === 'STAFF' && !isSelf && !isUnlinked) {
+      throw new ForbiddenException(
+        'Staff can only log entries under their own name or a team member without a linked account.',
+      );
+    }
+
+    return teamMemberId;
+  }
 
   async subscribeToPush(trackingToken: string, dto: SubscribePushDto) {
     const order = await this.db
@@ -3327,6 +3403,37 @@ export class OrdersService {
         }
 
         teamMemberId = dto.teamMemberId;
+      }
+
+      if (dto.customerId) {
+        const customer = await this.db
+          .select({ id: schema.customers.id })
+          .from(schema.customers)
+          .where(
+            and(
+              eq(schema.customers.id, dto.customerId),
+              eq(schema.customers.appId, appId),
+            ),
+          )
+          .limit(1);
+
+        if (!customer[0]) {
+          throw new BadRequestException('Customer not found.');
+        }
+      }
+
+      const itemsSubtotal = dto.items.reduce((sum, i) => sum + i.subtotal, 0);
+      if (Math.abs(itemsSubtotal - dto.totalAmount) > 0.01) {
+        throw new BadRequestException(
+          `Total amount mismatch: items sum to ${itemsSubtotal} but totalAmount is ${dto.totalAmount}.`,
+        );
+      }
+
+      const itemsCogs = dto.items.reduce((sum, i) => sum + i.cogs * i.qty, 0);
+      if (Math.abs(itemsCogs - dto.totalCogs) > 0.01) {
+        throw new BadRequestException(
+          `Total COGS mismatch: items sum to ${itemsCogs} but totalCogs is ${dto.totalCogs}.`,
+        );
       }
 
       const { order: result, orderNumber } = await this.db.transaction(
@@ -3460,6 +3567,13 @@ export class OrdersService {
         ipAddress: ipAddress ?? null,
       });
 
+      this.agentWebhookService.push(appId, {
+        eventType: AUDIT_ACTIONS.CREATE_ORDER,
+        entity: 'orders',
+        entityId: result.id,
+        after: { orderNumber, totalAmount: dto.totalAmount },
+      });
+
       return { message: 'Order successfully recorded.', data: result };
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -3478,6 +3592,7 @@ export class OrdersService {
       page = 1,
       limit = 20,
       offset,
+      search,
       status,
       paymentStatus,
       startDate,
@@ -3486,10 +3601,23 @@ export class OrdersService {
     } = query;
 
     const filters = [eq(schema.orders.appId, appId)];
+
+    if (search) {
+      filters.push(
+        or(
+          ilike(schema.orders.orderNumber, `%${search}%`),
+          ilike(schema.customers.name, `%${search}%`),
+          ilike(schema.customers.phone, `%${search}%`),
+        ) as any,
+      );
+    }
+
     if (status) filters.push(eq(schema.orders.status, status as any));
     if (paymentStatus)
       filters.push(eq(schema.orders.paymentStatus, paymentStatus));
+
     if (customerId) filters.push(eq(schema.orders.customerId, customerId));
+
     if (startDate)
       filters.push(gte(schema.orders.createdAt, new Date(startDate)));
     if (endDate) {
@@ -3529,6 +3657,10 @@ export class OrdersService {
       this.db
         .select({ total: count() })
         .from(schema.orders)
+        .leftJoin(
+          schema.customers,
+          eq(schema.orders.customerId, schema.customers.id),
+        )
         .where(and(...filters)),
     ]);
 
@@ -3617,6 +3749,7 @@ export class OrdersService {
     appId: string,
     id: string,
     paymentMethod?: string,
+    teamMemberId?: string,
     userId?: string | null,
     ipAddress?: string | null,
   ) {
@@ -3674,15 +3807,30 @@ export class OrdersService {
       );
     }
 
+    const resolvedTeamMemberId = await this.resolveTeamMemberId(
+      appId,
+      teamMemberId,
+      userId,
+    );
+
     await this.auditService.log({
       appId,
       userId: userId ?? null,
+      teamMemberId: resolvedTeamMemberId,
       action: AUDIT_ACTIONS.MARK_ORDER_PAID,
       entity: 'orders',
       entityId: id,
       before: { paymentStatus: 'UNPAID' },
       after: { paymentStatus: 'PAID', paymentMethod: finalMethod },
       ipAddress: ipAddress ?? null,
+    });
+
+    this.agentWebhookService.push(appId, {
+      eventType: AUDIT_ACTIONS.MARK_ORDER_PAID,
+      entity: 'orders',
+      entityId: id,
+      before: { paymentStatus: 'UNPAID' },
+      after: { paymentStatus: 'PAID', paymentMethod: finalMethod },
     });
 
     return {
@@ -3707,8 +3855,7 @@ export class OrdersService {
     if (!order[0]) throw new NotFoundException('Order not found.');
 
     const currentStatus = order[0].status;
-    // V1 const allowed = ALLOWED_TRANSITIONS[currentStatus] ?? [];
-    // V2
+
     const enabledPhases = await this.appSettingsService.getValue<string[]>(
       appId,
       'order_flow',
@@ -3779,9 +3926,16 @@ export class OrdersService {
       );
     }
 
+    const resolvedTeamMemberId = await this.resolveTeamMemberId(
+      appId,
+      dto.teamMemberId,
+      userId,
+    );
+
     await this.auditService.log({
       appId,
       userId: userId ?? null,
+      teamMemberId: resolvedTeamMemberId,
       action: AUDIT_ACTIONS.UPDATE_ORDER_STATUS,
       entity: 'orders',
       entityId: id,
@@ -3790,7 +3944,6 @@ export class OrdersService {
       ipAddress: ipAddress ?? null,
     });
 
-    // send push
     if (dto.status === 'READY') {
       this.pushSenderService
         .notifyOrder(id, {
@@ -3802,6 +3955,14 @@ export class OrdersService {
           this.logger.error('Failed to dispatch push notification', err),
         );
     }
+
+    this.agentWebhookService.push(appId, {
+      eventType: AUDIT_ACTIONS.UPDATE_ORDER_STATUS,
+      entity: 'orders',
+      entityId: id,
+      before: { status: currentStatus },
+      after: { status: dto.status },
+    });
 
     return {
       message: `Order status updated to ${dto.status}.`,
@@ -3841,6 +4002,68 @@ export class OrdersService {
         ...o,
         totalAmount: Number(o.totalAmount),
       })),
+    };
+  }
+
+  async getStatusTimeline(appId: string, id: string) {
+    const order = await this.db
+      .select({
+        id: schema.orders.id,
+        orderNumber: schema.orders.orderNumber,
+        status: schema.orders.status,
+        createdAt: schema.orders.createdAt,
+        dueDate: schema.orders.dueDate,
+        assignedTeamMemberName: schema.teamMembers.name,
+      })
+      .from(schema.orders)
+      .leftJoin(
+        schema.teamMembers,
+        eq(schema.orders.teamMemberId, schema.teamMembers.id),
+      )
+      .where(and(eq(schema.orders.id, id), eq(schema.orders.appId, appId)))
+      .limit(1);
+
+    if (!order[0]) throw new NotFoundException('Order not found.');
+
+    const history = await this.db
+      .select({
+        before: schema.auditLogs.before,
+        after: schema.auditLogs.after,
+        createdAt: schema.auditLogs.createdAt,
+        userName: schema.users.name,
+        teamMemberName: schema.teamMembers.name,
+      })
+      .from(schema.auditLogs)
+      .leftJoin(schema.users, eq(schema.auditLogs.userId, schema.users.id))
+      .leftJoin(
+        schema.teamMembers,
+        eq(schema.auditLogs.userId, schema.teamMembers.userId),
+      )
+      .where(
+        and(
+          eq(schema.auditLogs.entity, 'orders'),
+          eq(schema.auditLogs.entityId, id),
+          eq(schema.auditLogs.action, AUDIT_ACTIONS.UPDATE_ORDER_STATUS),
+        ),
+      )
+      .orderBy(schema.auditLogs.createdAt);
+
+    return {
+      message: 'Order status timeline retrieved.',
+      data: {
+        orderNumber: order[0].orderNumber,
+        currentStatus: order[0].status,
+        dueDate: order[0].dueDate,
+        createdAt: order[0].createdAt,
+        assignedTeamMember: order[0].assignedTeamMemberName ?? 'Unassigned',
+        transitions: history.map((h) => ({
+          from: (h.before as any)?.status ?? null,
+          to: (h.after as any)?.status ?? null,
+          executedBy: h.teamMemberName ?? h.userName ?? 'System/Agent',
+          loggedInAs: h.userName ?? null,
+          timestamp: h.createdAt,
+        })),
+      },
     };
   }
 
@@ -4135,6 +4358,15 @@ export class OrdersController {
     return this.ordersService.getReceiptData(req.appInfo.id, id);
   }
 
+  @Get(':id/timeline')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({ summary: 'Get status transition timeline for an order' })
+  @ApiResponse({ status: 200, description: 'Order timeline retrieved.' })
+  @ApiResponse({ status: 404, description: 'Order not found.' })
+  getStatusTimeline(@Req() req: any, @Param('id') id: string) {
+    return this.ordersService.getStatusTimeline(req.appInfo.id, id);
+  }
+
   @Get(':id')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
   @ApiOperation({ summary: 'Get order detail with items' })
@@ -4176,6 +4408,7 @@ export class OrdersController {
       req.appInfo.id,
       id,
       dto.paymentMethod,
+      dto.teamMemberId,
       req.user?.id,
       req.ip,
     );
@@ -4193,17 +4426,10 @@ import { TransactionsModule } from 'src/transactions/transactions.module';
 import { TrackingWordsModule } from 'src/common/tracking-words.module';
 import { AppSettingsModule } from 'src/app-settings/app-settings.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
+import { AgentModule } from 'src/agent/agent.module';
 
 @Module({
-  imports: [
-    AuthModule,
-    AuditModule,
-    PromosModule,
-    TransactionsModule,
-    TrackingWordsModule,
-    AppSettingsModule,
-    NotificationsModule,
-  ],
+  imports: [ AuthModule, AuditModule, PromosModule, TransactionsModule, TrackingWordsModule, AppSettingsModule, NotificationsModule, AgentModule ],
   controllers: [OrdersController],
   providers: [OrdersService],
 })
@@ -4299,7 +4525,7 @@ export class CreateOrderDto {
 }';
 
 - '// cotebek/src/orders/dto/update-order-status.dto.ts
-import { IsEnum } from 'class-validator';
+import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { OrderStatus } from 'src/common/constants/enums.constant';
 
 export class UpdateOrderStatusDto {
@@ -4308,6 +4534,10 @@ export class UpdateOrderStatusDto {
       'Status must be one of: RECEIVED, IN_PROCESS, READY, DONE, CANCELLED.',
   })
   status: OrderStatus;
+
+  @IsOptional()
+  @IsUUID()
+  teamMemberId?: string;
 }';
 
 - '// cotebek/src/orders/dto/query-order.dto.ts
@@ -4316,6 +4546,10 @@ import { PaginationDto } from '../../common/dto/pagination.dto';
 import { OrderStatus } from 'src/common/constants/enums.constant';
 
 export class QueryOrderDto extends PaginationDto {
+  @IsOptional()
+  @IsString()
+  search?: string;
+
   @IsOptional()
   @IsEnum(OrderStatus)
   status?: OrderStatus;
@@ -4338,13 +4572,17 @@ export class QueryOrderDto extends PaginationDto {
 }';
 
 - '// cotebek/src/orders/dto/mark-paid.dto.ts
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class MarkPaidDto {
   @IsOptional()
   @IsString()
   @MaxLength(100)
   paymentMethod?: string;
+
+  @IsOptional()
+  @IsUUID()
+  teamMemberId?: string;
 }';
 
 # tx
@@ -4385,10 +4623,7 @@ export class TransactionsService {
       createdAt?: Date;
     },
   ) {
-    // V1
-    // const txNumber = await generateDocNumber(tx, params.appId, 'transaction');
 
-    // V2
     const txNumber = await generateDocNumber(
       tx,
       params.appId,
@@ -4462,7 +4697,6 @@ export class TransactionsService {
       teamMemberId = dto.teamMemberId;
     }
 
-    // sumItem validet
     if (dto.items && dto.items.length > 0) {
       const itemsSubtotal = dto.items.reduce((sum, i) => sum + i.subtotal, 0);
       if (Math.abs(itemsSubtotal - dto.amount) > 0.01) {
@@ -4474,10 +4708,7 @@ export class TransactionsService {
 
     const { record: newTx, txNumber } = await this.db.transaction(
       async (tx) => {
-        // V1
-        // const txNumber = await generateDocNumber(tx, appId, 'transaction');
 
-        // V2
         const txNumber = await generateDocNumber(
           tx,
           appId,
@@ -4508,7 +4739,6 @@ export class TransactionsService {
               : undefined,
             paymentStatus: dto.paymentStatus ?? 'PAID',
             paidAt:
-
               (dto.paymentStatus ?? 'PAID') === 'PAID'
                 ? dto.transactionDate
                   ? new Date(dto.transactionDate)
@@ -4623,6 +4853,16 @@ export class TransactionsService {
       isNull(schema.transactions.deletedAt),
     ];
 
+    // V1
+    /* if (startDate)
+      filters.push(gte(schema.transactions.createdAt, new Date(startDate)));
+    if (endDate) {
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      filters.push(lte(schema.transactions.createdAt, end));
+    } */
+
+    // V2
     if (startDate) {
       filters.push(
         gte(
@@ -4795,8 +5035,30 @@ export class TransactionsService {
 
   async findOne(appId: string, id: string) {
     const record = await this.db
-      .select()
+      .select({
+        id: schema.transactions.id,
+        appId: schema.transactions.appId,
+        txNumber: schema.transactions.txNumber,
+        type: schema.transactions.type,
+        category: schema.transactions.category,
+        amount: schema.transactions.amount,
+        fee: schema.transactions.fee,
+        paymentMethod: schema.transactions.paymentMethod,
+        paymentStatus: schema.transactions.paymentStatus,
+        paidAt: schema.transactions.paidAt,
+        dueDate: schema.transactions.dueDate,
+        teamMemberId: schema.transactions.teamMemberId,
+        teamMemberName: schema.teamMembers.name,
+        description: schema.transactions.description,
+        referenceId: schema.transactions.referenceId,
+        metadata: schema.transactions.metadata,
+        createdAt: schema.transactions.createdAt,
+      })
       .from(schema.transactions)
+      .leftJoin(
+        schema.teamMembers,
+        eq(schema.transactions.teamMemberId, schema.teamMembers.id),
+      )
       .where(
         and(
           eq(schema.transactions.id, id),
@@ -5040,6 +5302,215 @@ export class GetTransactionsDto extends PaginationDto {
   category?: string;
 }';
 
+# rawMateril
+- '// cotebek/src/raw-materials/raw-materials.service.ts
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { DRIZZLE } from '../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../database/schema';
+import { and, eq } from 'drizzle-orm';
+import { CreateRawMaterialDto } from './dto/create-raw-material.dto';
+import { UpdateRawMaterialDto } from './dto/update-raw-material.dto';
+import { AuditService } from 'src/common/services/audit.service';
+import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
+
+@Injectable()
+export class RawMaterialsService {
+  constructor(
+    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
+    private auditService: AuditService,
+  ) {}
+
+  async create(
+    appId: string,
+    dto: CreateRawMaterialDto,
+    userId?: string | null,
+    ipAddress?: string | null,
+  ) {
+    const created = await this.db
+      .insert(schema.rawMaterials)
+      .values({ appId, name: dto.name, unit: dto.unit, category: dto.category })
+      .returning();
+
+    await this.auditService.log({
+      appId,
+      userId: userId ?? null,
+      action: AUDIT_ACTIONS.CREATE_RAW_MATERIAL,
+      entity: 'rawMaterials',
+      entityId: created[0].id,
+      after: { name: dto.name },
+      ipAddress: ipAddress ?? null,
+    });
+
+    return { message: 'Raw material created.', data: created[0] };
+  }
+
+  async findAll(appId: string, includeInactive?: boolean) {
+    const filters = [eq(schema.rawMaterials.appId, appId)];
+    if (!includeInactive) filters.push(eq(schema.rawMaterials.isActive, true));
+
+    const materials = await this.db
+      .select()
+      .from(schema.rawMaterials)
+      .where(and(...filters));
+
+    return { message: 'Raw materials retrieved.', data: materials };
+  }
+
+  async update(
+    appId: string,
+    id: string,
+    dto: UpdateRawMaterialDto,
+    userId?: string | null,
+    ipAddress?: string | null,
+  ) {
+    const existing = await this.db
+      .select()
+      .from(schema.rawMaterials)
+      .where(
+        and(
+          eq(schema.rawMaterials.id, id),
+          eq(schema.rawMaterials.appId, appId),
+        ),
+      )
+      .limit(1);
+
+    if (!existing[0]) throw new NotFoundException('Raw material not found.');
+
+    const updateData: Record<string, unknown> = {};
+    if (dto.name !== undefined) updateData.name = dto.name;
+    if (dto.unit !== undefined) updateData.unit = dto.unit;
+    if (dto.category !== undefined) updateData.category = dto.category;
+    if (dto.isActive !== undefined) updateData.isActive = dto.isActive;
+
+    const updated = await this.db
+      .update(schema.rawMaterials)
+      .set(updateData)
+      .where(
+        and(
+          eq(schema.rawMaterials.id, id),
+          eq(schema.rawMaterials.appId, appId),
+        ),
+      )
+      .returning();
+
+    await this.auditService.log({
+      appId,
+      userId: userId ?? null,
+      action: AUDIT_ACTIONS.UPDATE_RAW_MATERIAL,
+      entity: 'rawMaterials',
+      entityId: id,
+      before: existing[0] as unknown as Record<string, unknown>,
+      after: updateData,
+      ipAddress: ipAddress ?? null,
+    });
+
+    return { message: 'Raw material updated.', data: updated[0] };
+  }
+}';
+
+- '// cotebek/src/raw-materials/raw-materials.controller.ts
+import { Controller, Get, Post, Put, Body, Param, Query, Req, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiSecurity, ApiBearerAuth } from '@nestjs/swagger';
+import { RawMaterialsService } from './raw-materials.service';
+import { CreateRawMaterialDto } from './dto/create-raw-material.dto';
+import { UpdateRawMaterialDto } from './dto/update-raw-material.dto';
+import { DualAuthGuard } from '../auth/dual-auth/dual-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+import { APP_ROLES } from '../common/constants/enums.constant';
+import { SkipThrottle } from '@nestjs/throttler';
+
+@ApiTags('Raw Materials')
+@ApiSecurity('ApiKey')
+@ApiBearerAuth('JWT')
+@Controller('raw-materials')
+@SkipThrottle({ strict: true })
+@UseGuards(DualAuthGuard, RolesGuard)
+export class RawMaterialsController {
+  constructor(private readonly rawMaterialsService: RawMaterialsService) {}
+
+  @Post()
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  create(@Req() req: any, @Body() dto: CreateRawMaterialDto) {
+    return this.rawMaterialsService.create(
+      req.appInfo.id,
+      dto,
+      req.user?.id,
+      req.ip,
+    );
+  }
+
+  @Get()
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  findAll(@Req() req: any, @Query('includeInactive') includeInactive?: string) {
+    return this.rawMaterialsService.findAll(
+      req.appInfo.id,
+      includeInactive === 'true',
+    );
+  }
+
+  @Put(':id')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  update(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: UpdateRawMaterialDto,
+  ) {
+    return this.rawMaterialsService.update(
+      req.appInfo.id,
+      id,
+      dto,
+      req.user?.id,
+      req.ip,
+    );
+  }
+}';
+
+- '// cotebek/src/raw-materials/raw-materials.module.ts
+import { Module } from '@nestjs/common';
+import { RawMaterialsController } from './raw-materials.controller';
+import { RawMaterialsService } from './raw-materials.service';
+import { AuthModule } from '../auth/auth.module';
+import { AuditModule } from 'src/common/audit.module';
+
+@Module({
+  imports: [AuthModule, AuditModule],
+  controllers: [RawMaterialsController],
+  providers: [RawMaterialsService],
+})
+export class RawMaterialsModule {}';
+
+- '// cotebek/src/raw-materials/dto/create-raw-material.dto.ts
+import { IsString, IsOptional, MaxLength } from 'class-validator';
+
+export class CreateRawMaterialDto {
+  @IsString()
+  @MaxLength(255)
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  unit?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  category?: string;
+}';
+
+- '// cotebek/src/raw-materials/dto/update-raw-material.dto.ts
+import { PartialType } from '@nestjs/mapped-types';
+import { IsOptional, IsBoolean } from 'class-validator';
+import { CreateRawMaterialDto } from './create-raw-material.dto';
+
+export class UpdateRawMaterialDto extends PartialType(CreateRawMaterialDto) {
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+}';
+
 # tim
 - '// cotebek/src/team-members/team-members.service.ts
 import { Inject, Injectable } from '@nestjs/common';
@@ -5182,6 +5653,7 @@ import { StaffActivityReportsService } from './staff-activity-reports.service';
 import { ExportReportQueryDto } from './dto/export-report-query.dto';
 import { CustomersService } from 'src/customers/customers.service';
 import { ReportThemeService } from 'src/app-settings/report-theme.service';
+import { OrderDurationReportsService } from './order-duration-reports.service';
 
 @ApiTags('Reports')
 @ApiSecurity('ApiKey')
@@ -5200,6 +5672,7 @@ export class ReportsController {
     private readonly staffActivityReportsService: StaffActivityReportsService,
     private readonly customersService: CustomersService,
     private readonly reportThemeService: ReportThemeService,
+    private readonly orderDurationReportsService: OrderDurationReportsService,
   ) {}
 
   @Get('summary')
@@ -5388,6 +5861,20 @@ export class ReportsController {
     );
   }
 
+  @Get('order-duration-anomalies')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  getOrderDurationAnomalies(
+    @Req() request: any,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.orderDurationReportsService.getDurationAnomalies(
+      request.appInfo.id,
+      startDate,
+      endDate,
+    );
+  }
+
   @Get('staff-activity')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   async getStaffActivity(@Req() request: any, @Query() query: ReportQueryDto) {
@@ -5492,6 +5979,7 @@ import { ReportsExcelService } from './reports-excel.service';
 import { ReportsPdfService } from './reports-pdf.service';
 import { StaffActivityReportsService } from './staff-activity-reports.service';
 import { CustomersModule } from 'src/customers/customers.module';
+import { OrderDurationReportsService } from './order-duration-reports.service';
 
 @Module({
   imports: [AuthModule, AppSettingsModule, CustomersModule],
@@ -5501,6 +5989,7 @@ import { CustomersModule } from 'src/customers/customers.module';
     TransactionsReportsService,
     NetProfitService,
     StaffActivityReportsService,
+    OrderDurationReportsService,
     ReportsExcelService,
     ReportsPdfService,
   ],
@@ -5962,13 +6451,169 @@ export class OrdersReportsService {
   }
 }';
 
+- '// cotebek/src/reports/order-duration-reports.service.ts
+import { Inject, Injectable } from '@nestjs/common';
+import { DRIZZLE } from '../database/database.module';
+import { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import * as schema from '../database/schema';
+import { eq, and, inArray, desc } from 'drizzle-orm';
+import { buildWibDateFilters } from 'src/common/utils/timezone.util';
+import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
+
+interface DurationSample {
+  orderNumber: string;
+  itemName: string;
+  teamMemberName: string | null;
+  durationHours: number;
+}
+
+@Injectable()
+export class OrderDurationReportsService {
+  constructor(@Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>) {}
+
+  async getDurationAnomalies(
+    appId: string,
+    startDate?: string,
+    endDate?: string,
+  ) {
+    const doneOrders = await this.db
+      .select({
+        id: schema.orders.id,
+        orderNumber: schema.orders.orderNumber,
+        createdAt: schema.orders.createdAt,
+        teamMemberName: schema.teamMembers.name,
+      })
+      .from(schema.orders)
+      .leftJoin(
+        schema.teamMembers,
+        eq(schema.orders.teamMemberId, schema.teamMembers.id),
+      )
+      .where(
+        and(
+          eq(schema.orders.appId, appId),
+          eq(schema.orders.status, 'DONE'),
+          ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
+        ),
+      );
+
+    if (doneOrders.length === 0) {
+      return { message: 'No completed orders in this period.', data: [] };
+    }
+
+    const orderIds = doneOrders.map((o) => o.id);
+
+    const items = await this.db
+      .select({
+        orderId: schema.orderItems.orderId,
+        itemName: schema.orderItems.itemName,
+        subtotal: schema.orderItems.subtotal,
+      })
+      .from(schema.orderItems)
+      .where(inArray(schema.orderItems.orderId, orderIds));
+
+    const itemNameByOrder = new Map<string, string>();
+
+    // V1
+    /* items.forEach((i) => {
+      if (!itemNameByOrder.has(i.orderId))
+        itemNameByOrder.set(i.orderId, i.itemName);
+    }); */
+
+    // V2
+    const bestSubtotalByOrder = new Map<string, number>();
+    items.forEach((i) => {
+      const subtotal = Number(i.subtotal);
+      const current = bestSubtotalByOrder.get(i.orderId) ?? -1;
+      if (subtotal > current) {
+        bestSubtotalByOrder.set(i.orderId, subtotal);
+        itemNameByOrder.set(i.orderId, i.itemName);
+      }
+    });
+
+    const transitions = await this.db
+      .select({
+        entityId: schema.auditLogs.entityId,
+        after: schema.auditLogs.after,
+        createdAt: schema.auditLogs.createdAt,
+      })
+      .from(schema.auditLogs)
+      .where(
+        and(
+          eq(schema.auditLogs.entity, 'orders'),
+          eq(schema.auditLogs.action, AUDIT_ACTIONS.UPDATE_ORDER_STATUS),
+          inArray(schema.auditLogs.entityId, orderIds),
+        ),
+      )
+      .orderBy(schema.auditLogs.createdAt);
+
+    const doneAtByOrder = new Map<string, Date>();
+    transitions.forEach((row) => {
+      if (!row.entityId || doneAtByOrder.has(row.entityId)) return;
+      if ((row.after as any)?.status === 'DONE') {
+        doneAtByOrder.set(row.entityId, row.createdAt!);
+      }
+    });
+
+    const samples: DurationSample[] = [];
+    for (const order of doneOrders) {
+      const doneAt = doneAtByOrder.get(order.id);
+      if (!doneAt || !order.createdAt) continue;
+      samples.push({
+        orderNumber: order.orderNumber,
+        itemName: itemNameByOrder.get(order.id) ?? 'Unknown',
+        teamMemberName: order.teamMemberName,
+        durationHours: (doneAt.getTime() - order.createdAt.getTime()) / 3600000,
+      });
+    }
+
+    const byItem = new Map<string, number[]>();
+    samples.forEach((s) => {
+      const arr = byItem.get(s.itemName) ?? [];
+      arr.push(s.durationHours);
+      byItem.set(s.itemName, arr);
+    });
+
+    const baseline = new Map<
+      string,
+      { mean: number; stddev: number; n: number }
+    >();
+    byItem.forEach((durations, itemName) => {
+      const n = durations.length;
+      const mean = durations.reduce((a, b) => a + b, 0) / n;
+      const variance = durations.reduce((a, b) => a + (b - mean) ** 2, 0) / n;
+      baseline.set(itemName, { mean, stddev: Math.sqrt(variance), n });
+    });
+
+    const anomalies = samples
+      .map((s) => {
+        const b = baseline.get(s.itemName);
+        if (!b || b.n < 3 || b.stddev === 0) return null;
+        const zScore = (s.durationHours - b.mean) / b.stddev;
+        if (Math.abs(zScore) < 1.5) return null;
+        return {
+          orderNumber: s.orderNumber,
+          itemName: s.itemName,
+          teamMemberName: s.teamMemberName ?? 'Unassigned',
+          actualHours: Math.round(s.durationHours * 10) / 10,
+          baselineAvgHours: Math.round(b.mean * 10) / 10,
+          direction: zScore < 0 ? 'FASTER_THAN_USUAL' : 'SLOWER_THAN_USUAL',
+        };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+
+    return {
+      message: 'Order duration anomalies successfully calculated.',
+      data: anomalies,
+    };
+  }
+}';
+
 - '// cotebek/src/reports/transactions-reports.service.ts
 import { Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import { eq, and, sum, count, desc, // SQL, gte, lte,
-  ne, sql, isNull } from 'drizzle-orm';
+import { eq, and, gte, lte, sum, count, desc, SQL, ne, sql, isNull } from 'drizzle-orm';
 import { buildWibDateFilters } from 'src/common/utils/timezone.util';
 
 @Injectable()
@@ -6219,7 +6864,6 @@ export class NetProfitService {
       ? new Date(`${endDate}T23:59:59.999+07:00`)
       : new Date();
 
-    // return assetRows.map((asset) => {
     const data = assetRows.map((asset) => {
       const cost = Number(asset.purchaseCost);
       const salvage = Number(asset.salvageValue);
@@ -6353,8 +6997,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import { eq, and, // gte, lte, SQL
-sum, count, desc } from 'drizzle-orm';
+import { eq, and, gte, lte, sum, count, desc, SQL } from 'drizzle-orm';
 import { buildWibDateFilters } from 'src/common/utils/timezone.util';
 
 @Injectable()
@@ -7315,6 +7958,7 @@ export class ReportsExcelService {
     color: string,
     type: 'currency' | 'number',
   ) {
+
     const [startAddr, endAddr] = range.split(':');
     const startCol = startAddr.replace(/\d/g, '');
     const startRow = Number(startAddr.replace(/\D/g, ''));
@@ -7711,9 +8355,7 @@ export class ReportsPdfService {
       doc.on('error', reject);
 
       /*
-       * ============================================================
        * DESIGN SYSTEM
-       * ============================================================
        */
 
       const C: Record<string, string> = {
@@ -8027,9 +8669,7 @@ export class ReportsPdfService {
       };
 
       /*
-       * ============================================================
        * COVER
-       * ============================================================
        */
 
       doc.rect(0, 0, 595.28, 841.89).fill(C.navy);
@@ -8135,9 +8775,7 @@ export class ReportsPdfService {
       });
 
       /*
-       * ============================================================
        * 01 — EXECUTIVE OVERVIEW
-       * ============================================================
        */
 
       addPage();
@@ -8286,9 +8924,7 @@ export class ReportsPdfService {
       );
 
       /*
-       * ============================================================
        * 02 — FINANCIAL PERFORMANCE
-       * ============================================================
        */
 
       addPage();
@@ -8384,9 +9020,7 @@ export class ReportsPdfService {
       );
 
       /*
-       * ============================================================
        * 03 — SALES PERFORMANCE
-       * ============================================================
        */
 
       addPage();
@@ -8475,7 +9109,6 @@ export class ReportsPdfService {
         });
       }
 
-      // Chart kedua — jumlah order, terpisah dari omzet (beda skala, jangan digabung)
       doc.y = 355;
 
       drawText('JUMLAH ORDER HARIAN', 48, doc.y, {
@@ -8614,9 +9247,7 @@ export class ReportsPdfService {
       }
 
       /*
-       * ============================================================
        * 04 — PAYMENT & PROMO
-       * ============================================================
        */
 
       addPage();
@@ -8715,9 +9346,7 @@ export class ReportsPdfService {
       });
 
       /*
-       * ============================================================
        * 05 — EXPENSE ANALYSIS
-       * ============================================================
        */
 
       addPage();
@@ -8892,9 +9521,7 @@ export class ReportsPdfService {
       }
 
       /*
-       * ============================================================
        * 06 — DAILY DETAIL
-       * ============================================================
        */
 
       addPage();
@@ -8997,9 +9624,7 @@ export class ReportsPdfService {
       }
 
       /*
-       * ============================================================
        * 07 — REPORT NOTES
-       * ============================================================
        */
 
       addPage();
@@ -9679,7 +10304,7 @@ import { CreateCustomerDto } from './create-customer.dto';
 
 export class UpdateCustomerDto extends PartialType(CreateCustomerDto) {}';
 
-# !edit item
+# item
 - '// cotebek/src/items/items.service.ts
 import { Inject, Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { CreateItemDto } from './dto/create-item.dto';
@@ -9687,7 +10312,7 @@ import { UpdateItemDto } from './dto/update-item.dto';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import { eq, and, count } from 'drizzle-orm';
+import { eq, and, count, or, ilike } from 'drizzle-orm';
 import { AuditService } from '../common/services/audit.service';
 import { AUDIT_ACTIONS } from '../common/constants/enums.constant';
 import { PaginationDto } from 'src/common/dto/pagination.dto';
@@ -9735,11 +10360,21 @@ export class ItemsService {
     appId: string,
     pagination: PaginationDto,
     includeInactive?: boolean,
+    search?: string,
   ) {
     const { page = 1, limit = 20, offset } = pagination;
 
     const baseFilters = [eq(schema.items.appId, appId)];
     if (!includeInactive) baseFilters.push(eq(schema.items.isActive, true));
+
+    if (search) {
+      baseFilters.push(
+        or(
+          ilike(schema.items.name, `%${search}%`),
+          ilike(schema.items.sku, `%${search}%`),
+        ) as any,
+      );
+    }
 
     const [items, [{ total }]] = await Promise.all([
       this.db
@@ -9912,6 +10547,7 @@ export class ItemsController {
       req.appInfo.id,
       query,
       query.includeInactive === 'true',
+      query.search,
     );
   }
 
@@ -9924,7 +10560,6 @@ export class ItemsController {
     return this.itemsService.findOne(request.appInfo.id, id);
   }
 
-  // Gunakan PUT atau PATCH bebas, Nest bawaannya PATCH, tapi kita ubah ke PUT aja biar gampang, benar?
   @Put(':id')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   @ApiOperation({ summary: 'Update an item (Owner/Admin only)' })
@@ -9994,13 +10629,17 @@ export class CreateItemDto {
 }';
 
 - '// cotebek/src/items/dto/query-item.dto.ts
-import { IsOptional, IsBooleanString } from 'class-validator';
+import { IsOptional, IsBooleanString, IsString } from 'class-validator';
 import { PaginationDto } from 'src/common/dto/pagination.dto';
 
 export class QueryItemDto extends PaginationDto {
   @IsOptional()
   @IsBooleanString()
   includeInactive?: string;
+
+  @IsOptional()
+  @IsString()
+  search?: string;
 }';
 
 - '// cotebek/src/items/dto/update-item.dto.ts
@@ -10033,212 +10672,6 @@ export class UpdateItemDto {
   @MaxLength(100)
   category?: string;
 
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-}';
-
-# rawMateril
-- '!edit // cotebek/src/raw-materials/raw-materials.service.ts
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { DRIZZLE } from '../database/database.module';
-import { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import * as schema from '../database/schema';
-import { and, eq } from 'drizzle-orm';
-import { CreateRawMaterialDto } from './dto/create-raw-material.dto';
-import { UpdateRawMaterialDto } from './dto/update-raw-material.dto';
-import { AuditService } from 'src/common/services/audit.service';
-import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
-
-@Injectable()
-export class RawMaterialsService {
-  constructor(
-    @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
-    private auditService: AuditService,
-  ) {}
-
-  async create(
-    appId: string,
-    dto: CreateRawMaterialDto,
-    userId?: string | null,
-    ipAddress?: string | null,
-  ) {
-    const created = await this.db
-      .insert(schema.rawMaterials)
-      .values({ appId, name: dto.name, unit: dto.unit, category: dto.category })
-      .returning();
-
-    await this.auditService.log({
-      appId,
-      userId: userId ?? null,
-      action: AUDIT_ACTIONS.CREATE_RAW_MATERIAL,
-      entity: 'rawMaterials',
-      entityId: created[0].id,
-      after: { name: dto.name },
-      ipAddress: ipAddress ?? null,
-    });
-
-    return { message: 'Raw material created.', data: created[0] };
-  }
-
-  async findAll(appId: string, includeInactive?: boolean) {
-    const filters = [eq(schema.rawMaterials.appId, appId)];
-    if (!includeInactive) filters.push(eq(schema.rawMaterials.isActive, true));
-
-    const materials = await this.db
-      .select()
-      .from(schema.rawMaterials)
-      .where(and(...filters));
-
-    return { message: 'Raw materials retrieved.', data: materials };
-  }
-
-  async update(
-    appId: string,
-    id: string,
-    dto: UpdateRawMaterialDto,
-    userId?: string | null,
-    ipAddress?: string | null,
-  ) {
-    const existing = await this.db
-      .select()
-      .from(schema.rawMaterials)
-      .where(
-        and(
-          eq(schema.rawMaterials.id, id),
-          eq(schema.rawMaterials.appId, appId),
-        ),
-      )
-      .limit(1);
-
-    if (!existing[0]) throw new NotFoundException('Raw material not found.');
-
-    const updateData: Record<string, unknown> = {};
-    if (dto.name !== undefined) updateData.name = dto.name;
-    if (dto.unit !== undefined) updateData.unit = dto.unit;
-    if (dto.category !== undefined) updateData.category = dto.category;
-    if (dto.isActive !== undefined) updateData.isActive = dto.isActive;
-
-    const updated = await this.db
-      .update(schema.rawMaterials)
-      .set(updateData)
-      .where(
-        and(
-          eq(schema.rawMaterials.id, id),
-          eq(schema.rawMaterials.appId, appId),
-        ),
-      )
-      .returning();
-
-    await this.auditService.log({
-      appId,
-      userId: userId ?? null,
-      action: AUDIT_ACTIONS.UPDATE_RAW_MATERIAL,
-      entity: 'rawMaterials',
-      entityId: id,
-      after: updateData,
-      ipAddress: ipAddress ?? null,
-    });
-
-    return { message: 'Raw material updated.', data: updated[0] };
-  }
-}';
-
-- '!edit // cotebek/src/raw-materials/raw-materials.controller.ts
-import { Controller, Get, Post, Put, Body, Param, Query, Req, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiSecurity, ApiBearerAuth } from '@nestjs/swagger';
-import { RawMaterialsService } from './raw-materials.service';
-import { CreateRawMaterialDto } from './dto/create-raw-material.dto';
-import { UpdateRawMaterialDto } from './dto/update-raw-material.dto';
-import { DualAuthGuard } from '../auth/dual-auth/dual-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
-import { Roles } from '../common/decorators/roles.decorator';
-import { APP_ROLES } from '../common/constants/enums.constant';
-
-@ApiTags('Raw Materials')
-@ApiSecurity('ApiKey')
-@ApiBearerAuth('JWT')
-@Controller('raw-materials')
-@UseGuards(DualAuthGuard, RolesGuard)
-export class RawMaterialsController {
-  constructor(private readonly rawMaterialsService: RawMaterialsService) {}
-
-  @Post()
-  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
-  create(@Req() req: any, @Body() dto: CreateRawMaterialDto) {
-    return this.rawMaterialsService.create(
-      req.appInfo.id,
-      dto,
-      req.user?.id,
-      req.ip,
-    );
-  }
-
-  @Get()
-  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
-  findAll(@Req() req: any, @Query('includeInactive') includeInactive?: string) {
-    return this.rawMaterialsService.findAll(
-      req.appInfo.id,
-      includeInactive === 'true',
-    );
-  }
-
-  @Put(':id')
-  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
-  update(
-    @Req() req: any,
-    @Param('id') id: string,
-    @Body() dto: UpdateRawMaterialDto,
-  ) {
-    return this.rawMaterialsService.update(
-      req.appInfo.id,
-      id,
-      dto,
-      req.user?.id,
-      req.ip,
-    );
-  }
-}';
-
-- '// cotebek/src/raw-materials/raw-materials.module.ts
-import { Module } from '@nestjs/common';
-import { RawMaterialsController } from './raw-materials.controller';
-import { RawMaterialsService } from './raw-materials.service';
-import { AuthModule } from '../auth/auth.module';
-import { AuditModule } from 'src/common/audit.module';
-
-@Module({
-  imports: [AuthModule, AuditModule],
-  controllers: [RawMaterialsController],
-  providers: [RawMaterialsService],
-})
-export class RawMaterialsModule {}';
-
-- '// cotebek/src/raw-materials/dto/create-raw-material.dto.ts
-import { IsString, IsOptional, MaxLength } from 'class-validator';
-
-export class CreateRawMaterialDto {
-  @IsString()
-  @MaxLength(255)
-  name: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  unit?: string;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  category?: string;
-}';
-
-- '// cotebek/src/raw-materials/dto/update-raw-material.dto.ts
-import { PartialType } from '@nestjs/mapped-types';
-import { IsOptional, IsBoolean } from 'class-validator';
-import { CreateRawMaterialDto } from './create-raw-material.dto';
-
-export class UpdateRawMaterialDto extends PartialType(CreateRawMaterialDto) {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
@@ -10935,8 +11368,8 @@ export class CreatePromoDto {
 }';
 
 # attachment
-- '!edit // cotebek/src/attachments/attachments.service.ts
-import { Injectable, Inject, NotFoundException, ForbiddenException } from '@nestjs/common';
+- '// cotebek/src/attachments/attachments.service.ts
+import { Injectable, Inject, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
 import { DRIZZLE } from 'src/database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { and, eq, desc } from 'drizzle-orm';
@@ -10947,6 +11380,7 @@ import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
 
 @Injectable()
 export class AttachmentsService {
+  private readonly logger = new Logger(AttachmentsService.name);
   constructor(
     @Inject(DRIZZLE) private db: NodePgDatabase<typeof schema>,
     private readonly auditService: AuditService,
@@ -11072,7 +11506,17 @@ export class AttachmentsService {
     await this.db
       .delete(schema.attachments)
       .where(eq(schema.attachments.id, id));
-    fs.unlink(attachment.storagePath, () => {});
+    // V1
+    // fs.unlink(attachment.storagePath, () => {});
+    // V2
+    fs.unlink(attachment.storagePath, (err) => {
+      if (err) {
+        this.logger.error(
+          `Failed to delete file from disk: ${attachment.storagePath}`,
+          err.stack,
+        );
+      }
+    });
 
     await this.auditService.log({
       appId,
@@ -11089,7 +11533,7 @@ export class AttachmentsService {
   }
 }';
 
-- '!edit // cotebek/src/attachments/attachments.controller.ts
+- '// cotebek/src/attachments/attachments.controller.ts
 import { Controller, Post, Get, Delete, Param, UseGuards, UseInterceptors, UploadedFile, Req, Res, Query, BadRequestException } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
@@ -11105,6 +11549,7 @@ import * as path from 'path';
 import { ApiBearerAuth, ApiSecurity, ApiTags } from '@nestjs/swagger';
 
 const UPLOAD_ROOT = process.env.ATTACHMENTS_DIR ?? path.resolve('./uploads');
+
 const MAX_FILE_SIZE = 15 * 1024 * 1024;
 const ALLOWED_MIME = [
   'image/jpeg',
@@ -11208,6 +11653,7 @@ export class AttachmentsController {
     res.set({
       'Content-Type': attachment.mimeType,
       'Content-Disposition': `inline; filename="${attachment.originalName}"`,
+      'X-Content-Type-Options': 'nosniff',
     });
     res.sendFile(attachment.storagePath);
   }
@@ -12251,6 +12697,7 @@ export class ApiKeysService {
   async create(
     appId: string,
     label: string,
+    role?: string | null,
     actorUserId?: string | null,
     ipAddress?: string | null,
   ) {
@@ -12258,11 +12705,12 @@ export class ApiKeysService {
 
     const [row] = await this.db
       .insert(schema.apiKeys)
-      .values({ appId, label, keyHash, keyPrefix })
+      .values({ appId, label, keyHash, keyPrefix, role: role ?? null })
       .returning({
         id: schema.apiKeys.id,
         label: schema.apiKeys.label,
         keyPrefix: schema.apiKeys.keyPrefix,
+        role: schema.apiKeys.role,
         createdAt: schema.apiKeys.createdAt,
       });
 
@@ -12289,6 +12737,7 @@ export class ApiKeysService {
         id: schema.apiKeys.id,
         label: schema.apiKeys.label,
         keyPrefix: schema.apiKeys.keyPrefix,
+        role: schema.apiKeys.role,
         isActive: schema.apiKeys.isActive,
         lastUsedAt: schema.apiKeys.lastUsedAt,
         revokedAt: schema.apiKeys.revokedAt,
@@ -12350,6 +12799,7 @@ export class ApiKeysController {
     return this.apiKeysService.create(
       req.appInfo.id,
       dto.label,
+      dto.role,
       req.user?.id,
       req.ip,
     );
@@ -12383,13 +12833,17 @@ import { AuditModule } from 'src/common/audit.module';
 export class ApiKeysModule {}';
 
 - '// cotebek/src/api-keys/dto/create-api-key.dto.ts
-import { IsString, IsNotEmpty, MaxLength } from 'class-validator';
+import { IsString, IsNotEmpty, MaxLength, IsOptional, IsIn } from 'class-validator';
 
 export class CreateApiKeyDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
   label: string;
+
+  @IsOptional()
+  @IsIn(['AGENT', 'WORKER'])
+  role?: 'AGENT' | 'WORKER';
 }';
 
 # appseting

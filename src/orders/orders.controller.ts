@@ -173,6 +173,26 @@ export class OrdersController {
       dto.teamMemberId,
       req.user?.id,
       req.ip,
+      dto.paidAt,
     );
+  }
+
+  @Post(':id/send-whatsapp')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  @ApiOperation({
+    summary: 'Send the current order status to the customer via WhatsApp',
+  })
+  async sendWhatsapp(@Req() req: any, @Param('id') id: string) {
+    const result = await this.ordersService.sendOrderWhatsapp(
+      req.appInfo.id,
+      id,
+      { userId: req.user?.id, ipAddress: req.ip },
+    );
+    return {
+      message: result.sent
+        ? 'WhatsApp update sent.'
+        : 'WhatsApp update not sent.',
+      data: result,
+    };
   }
 }

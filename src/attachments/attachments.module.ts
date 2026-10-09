@@ -9,5 +9,6 @@ import { AuthModule } from 'src/auth/auth.module';
   imports: [AuditModule, AuthModule],
   controllers: [AttachmentsController],
   providers: [AttachmentsService],
+  exports: [AttachmentsService],
 })
 export class AttachmentsModule {}
