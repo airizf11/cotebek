@@ -116,6 +116,7 @@ export class LedgerBuilder implements SectionBuilder {
         { key: 'inputBy', label: t(lang, 'inputBy'), type: 'text', width: 16 },
       ],
       rows,
+      numbered: true,
       totals: { amountIn: sum('amountIn'), amountOut: sum('amountOut') },
     };
   }

@@ -51,16 +51,21 @@ export class ProfitLossBuilder implements SectionBuilder {
     const depreciationTotal = depreciation.totals?.depreciation ?? 0;
     const netProfit = grossProfit - operating - depreciationTotal;
     const stock = expense.totals?.stock ?? 0;
-    const note =
-      cogs === 0 && stock > 0
-        ? `${t(lang, 'profitLossNote')} ${t(lang, 'plCogsWarning')}`
-        : t(lang, 'profitLossNote');
+    const capex = expense.totals?.capex ?? 0;
+
+    const warnings: string[] = [];
+    if (cogs === 0 && stock > 0) warnings.push(t(lang, 'plCogsWarning'));
+    if (capex > 0 && depreciationTotal === 0) {
+      warnings.push(t(lang, 'plCapexWarning'));
+    }
+    // const note = [t(lang, 'profitLossNote'), ...warnings].join(' ');
 
     return {
       meta: {
         title: t(lang, 'profitLossTitle'),
         // note: t(lang, 'profitLossNote'),
-        note,
+        note: t(lang, 'profitLossNote'),
+        warnings,
         businessName: ctx.businessName,
         address: ctx.address,
         periodLabel: ctx.periodLabel,
@@ -82,7 +87,8 @@ export class ProfitLossBuilder implements SectionBuilder {
         },
       ],
       rows: [
-        {
+        // V1
+        /* {
           item: t(lang, 'sumSales'),
           amount: revenue,
           explanation: t(lang, 'sumSalesDesc'),
@@ -111,8 +117,47 @@ export class ProfitLossBuilder implements SectionBuilder {
           item: t(lang, 'plNet'),
           amount: netProfit,
           explanation: t(lang, 'plNetDesc'),
+        }, */
+
+        // V2
+        {
+          id: 'revenue',
+          item: t(lang, 'sumSales'),
+          amount: revenue,
+          explanation: t(lang, 'sumSalesDesc'),
+        },
+        {
+          id: 'cogs',
+          item: t(lang, 'plCogs'),
+          amount: -cogs,
+          explanation: t(lang, 'plCogsDesc'),
+        },
+        {
+          id: 'gross',
+          item: t(lang, 'plGross'),
+          amount: grossProfit,
+          explanation: t(lang, 'plGrossDesc'),
+        },
+        {
+          id: 'opex',
+          item: t(lang, 'plOpex'),
+          amount: -operating,
+          explanation: t(lang, 'plOpexDesc'),
+        },
+        {
+          id: 'depreciation',
+          item: t(lang, 'plDep'),
+          amount: -depreciationTotal,
+          explanation: t(lang, 'plDepDesc'),
+        },
+        {
+          id: 'net',
+          item: t(lang, 'plNet'),
+          amount: netProfit,
+          explanation: t(lang, 'plNetDesc'),
         },
       ],
+      stats: { orders: sales.rows.length },
     };
   }
 }

@@ -20,9 +20,14 @@ import {
   sum,
   isNull,
   ilike,
+  inArray,
 } from 'drizzle-orm';
 import { AuditService } from 'src/common/services/audit.service';
-import { APP_ROLES, AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
+import {
+  APP_ROLES,
+  AUDIT_ACTIONS,
+  TransactionCategory,
+} from 'src/common/constants/enums.constant';
 import { PaginationDto } from 'src/common/dto/pagination.dto';
 import { paginate } from 'src/common/utils/paginate.util';
 import { generateDocNumber } from 'src/common/utils/doc-number.util';
@@ -30,6 +35,11 @@ import { generateDocNumber } from 'src/common/utils/doc-number.util';
 type DbOrTx =
   | NodePgDatabase<typeof schema>
   | Parameters<Parameters<NodePgDatabase<typeof schema>['transaction']>[0]>[0];
+
+const LOAN_CATEGORY_TYPES: Record<string, 'IN' | 'OUT'> = {
+  LOAN_OUT: 'OUT',
+  LOAN_IN: 'IN',
+};
 
 @Injectable()
 export class TransactionsService {
@@ -85,12 +95,80 @@ export class TransactionsService {
     return record;
   }
 
+  private async loanOutstanding(
+    appId: string,
+    customerId: string,
+  ): Promise<number> {
+    const rows = await this.db
+      .select({
+        category: schema.transactions.category,
+        total: sum(schema.transactions.amount),
+      })
+      .from(schema.transactions)
+      .where(
+        and(
+          eq(schema.transactions.appId, appId),
+          eq(schema.transactions.customerId, customerId),
+          inArray(schema.transactions.category, ['LOAN_OUT', 'LOAN_IN']),
+          eq(schema.transactions.paymentStatus, 'PAID'),
+          isNull(schema.transactions.deletedAt),
+        ),
+      )
+      .groupBy(schema.transactions.category);
+
+    const sumOf = (c: string) =>
+      Number(rows.find((r) => r.category === c)?.total || 0);
+    return sumOf('LOAN_OUT') - sumOf('LOAN_IN');
+  }
+
+  private async assertLoanContact(appId: string, dto: CreateTransactionDto) {
+    if (!dto.customerId) {
+      throw new BadRequestException(
+        'Contact is required for loan transactions.',
+      );
+    }
+
+    const contact = await this.db
+      .select({ id: schema.customers.id })
+      .from(schema.customers)
+      .where(
+        and(
+          eq(schema.customers.id, dto.customerId),
+          eq(schema.customers.appId, appId),
+        ),
+      )
+      .limit(1);
+    if (!contact[0]) throw new BadRequestException('Contact not found.');
+
+    if (dto.category === TransactionCategory.LOAN_IN) {
+      const outstanding = await this.loanOutstanding(appId, dto.customerId);
+      if (outstanding <= 0) {
+        throw new BadRequestException('This contact has no outstanding loan.');
+      }
+      if (dto.amount > outstanding) {
+        throw new BadRequestException(
+          `Repayment exceeds the outstanding loan (${outstanding}).`,
+        );
+      }
+    }
+  }
+
   async create(
     appId: string,
     dto: CreateTransactionDto,
     userId?: string | null,
     ipAddress?: string | null,
   ) {
+    const loanType = LOAN_CATEGORY_TYPES[dto.category];
+    if (loanType) {
+      if (dto.type !== loanType) {
+        throw new BadRequestException(
+          `Category ${dto.category} requires type ${loanType}.`,
+        );
+      }
+      await this.assertLoanContact(appId, dto);
+    }
+
     let teamMemberId: string | null = null;
     if (dto.teamMemberId) {
       const member = await this.db
@@ -172,6 +250,7 @@ export class TransactionsService {
             fee: dto.fee ? dto.fee.toString() : undefined,
             paymentMethod: dto.paymentMethod,
             description: dto.description,
+            customerId: loanType ? (dto.customerId ?? null) : null,
             txNumber,
             teamMemberId,
             handledBy: userId ?? null,
@@ -409,6 +488,8 @@ export class TransactionsService {
           teamMemberId: schema.transactions.teamMemberId,
           teamMemberName: schema.teamMembers.name,
           description: schema.transactions.description,
+          customerId: schema.transactions.customerId,
+          customerName: schema.customers.name,
           referenceId: schema.transactions.referenceId,
           metadata: schema.transactions.metadata,
           createdAt: schema.transactions.createdAt,
@@ -417,6 +498,10 @@ export class TransactionsService {
         .leftJoin(
           schema.teamMembers,
           eq(schema.transactions.teamMemberId, schema.teamMembers.id),
+        )
+        .leftJoin(
+          schema.customers,
+          eq(schema.transactions.customerId, schema.customers.id),
         )
         .where(and(...filters))
         .orderBy(desc(schema.transactions.createdAt))
@@ -526,6 +611,8 @@ export class TransactionsService {
         teamMemberId: schema.transactions.teamMemberId,
         teamMemberName: schema.teamMembers.name,
         description: schema.transactions.description,
+        customerId: schema.transactions.customerId,
+        customerName: schema.customers.name,
         referenceId: schema.transactions.referenceId,
         metadata: schema.transactions.metadata,
         createdAt: schema.transactions.createdAt,
@@ -534,6 +621,10 @@ export class TransactionsService {
       .leftJoin(
         schema.teamMembers,
         eq(schema.transactions.teamMemberId, schema.teamMembers.id),
+      )
+      .leftJoin(
+        schema.customers,
+        eq(schema.transactions.customerId, schema.customers.id),
       )
       .where(
         and(

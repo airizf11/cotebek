@@ -198,7 +198,7 @@ export class AgentToolsService {
       {
         name: 'get_overview',
         description:
-          'Snapshot of TODAY: orders today, active orders, unpaid. No date range. Use for current-state questions, not for a specific period.',
+          'Snapshot of TODAY: orders today, active orders, unpaid. Revenue fields here count PAID orders only, so they can differ from get_sales_summary. No date range. Use for current-state questions, not for a specific period.',
         params: 'none',
         roles: ALL,
         needsOrders: true,
@@ -224,7 +224,7 @@ export class AgentToolsService {
       {
         name: 'get_sales_summary',
         description:
-          'Revenue, COGS, gross profit and total orders for a DATE RANGE.',
+          'Revenue, COGS, gross profit and total orders for a DATE RANGE. Counts all non-cancelled orders by order date, paid or not (same basis as the Sales sheet of the Excel report).',
         params: 'range',
         roles: OWNER_UP,
         needsOrders: true,
@@ -233,7 +233,8 @@ export class AgentToolsService {
       {
         name: 'get_net_profit',
         description:
-          'Net profit for a DATE RANGE: gross profit minus operating expense minus depreciation.',
+          // 'Net profit for a DATE RANGE: gross profit minus operating expense minus depreciation.',
+          'Net profit for a DATE RANGE: gross profit minus operating expense minus depreciation. Same basis as the Profit and Loss sheet of the Excel report. Operating expense excludes stock purchases, asset purchases, owner withdrawals and refunds.',
         params: 'range',
         roles: OWNER_UP,
         needsOrders: true,
@@ -257,7 +258,9 @@ export class AgentToolsService {
       },
       {
         name: 'get_top_customers',
-        description: 'Highest-spending customers for a date range.',
+        // description: 'Highest-spending customers for a date range.',
+        description:
+          'Highest-spending customers for a date range. Counts PAID orders only.',
         params: 'range',
         roles: OWNER_UP,
         needsOrders: true,
@@ -266,7 +269,8 @@ export class AgentToolsService {
       {
         name: 'get_order_payment_methods',
         description:
-          'Order payments grouped by payment method for a date range.',
+          // 'Order payments grouped by payment method for a date range.',
+          'Number of money-in transactions per payment method (counts only). For amounts or money out, use get_transaction_payment_methods.',
         params: 'range',
         roles: ALL,
         needsOrders: true,
@@ -314,14 +318,18 @@ export class AgentToolsService {
       },
       {
         name: 'get_expense_summary',
-        description: 'Total expenses for a date range.',
+        // description: 'Total expenses for a date range.',
+        description:
+          'Total OPERATING expenses for a date range. Excludes stock purchases, asset purchases, owner withdrawals and refunds.',
         params: 'range',
         roles: OWNER_UP,
         run: (id, a) => t.getExpenseSummary(id, a.startDate, a.endDate),
       },
       {
         name: 'get_expense_by_category',
-        description: 'Expenses grouped by category for a date range.',
+        // description: 'Expenses grouped by category for a date range.',
+        description:
+          'Operating expenses grouped by category for a date range. Excludes stock purchases, asset purchases, owner withdrawals and refunds.',
         params: 'range',
         roles: OWNER_UP,
         run: (id, a) => t.getExpenseByCategory(id, a.startDate, a.endDate),

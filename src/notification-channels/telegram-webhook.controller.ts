@@ -16,8 +16,11 @@ import { AppSettingsService } from 'src/app-settings/app-settings.service';
 import { WhatsappConnectService } from './whatsapp-connect.service';
 import { resolveApp } from './telegram-command.util';
 import { AuditService } from 'src/common/services/audit.service';
-import { AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
+import { APP_ROLES, AUDIT_ACTIONS } from 'src/common/constants/enums.constant';
 import { botMessages } from 'src/common/templates/message-templates';
+import { CommandService } from './command.service';
+import { helpTelegramSections } from 'src/common/commands/command-registry';
+import { SETTINGS_KEYS } from 'src/common/constants/settings.constant';
 
 interface TelegramUpdate {
   message?: { chat: { id: number }; from?: { id: number }; text?: string };
@@ -34,6 +37,7 @@ export class TelegramWebhookController {
     private appSettingsService: AppSettingsService,
     private whatsappConnectService: WhatsappConnectService,
     private auditService: AuditService,
+    private commandService: CommandService,
   ) {}
 
   private safeEqual(a: string, b: string): boolean {
@@ -794,17 +798,19 @@ export class TelegramWebhookController {
       }
       const before = await this.appSettingsService.getValue<string>(
         target.appId,
-        'whatsapp_report_number',
+        SETTINGS_KEYS.REPORT_WHATSAPP_NUMBER,
       );
       await this.appSettingsService.upsert(target.appId, {
-        key: 'whatsapp_report_number',
+        key: SETTINGS_KEYS.REPORT_WHATSAPP_NUMBER,
         value: target.value,
       });
       await this.auditSetting(
         target.appId,
         fromId,
-        { whatsapp_report_number: before == null ? null : String(before) },
-        { whatsapp_report_number: target.value },
+        /* { whatsapp_report_number: before == null ? null : String(before) },
+        { whatsapp_report_number: target.value }, */
+        { report_whatsapp_number: before == null ? null : String(before) },
+        { report_whatsapp_number: target.value },
       );
       await reply(botMessages.waReportToSet(target.name, target.value));
       return { ok: true };
@@ -898,10 +904,15 @@ export class TelegramWebhookController {
         target.appId,
         'whatsapp_instance_name',
       );
-      const number = await this.appSettingsService.getValue<string>(
-        target.appId,
-        'whatsapp_report_number',
-      );
+      const number =
+        (await this.appSettingsService.getValue<string>(
+          target.appId,
+          SETTINGS_KEYS.REPORT_WHATSAPP_NUMBER,
+        )) ??
+        (await this.appSettingsService.getValue<string>(
+          target.appId,
+          'whatsapp_report_number',
+        ));
       if (!instanceName) {
         await reply(botMessages.waNotConnected(target.name));
         return { ok: true };
@@ -929,25 +940,49 @@ export class TelegramWebhookController {
       return { ok: true };
     }
 
-    if (cmd === '/laporan' || (cmd === 'laporan' && args.length === 0)) {
+    // if (cmd === '/laporan' || (cmd === 'laporan' && args.length === 0)) {
+    if (
+      ['/laporan', '/harian', '/daily'].includes(cmd) ||
+      (cmd === 'laporan' && args.length === 0)
+    ) {
+      const wantsYesterday = /^(kemarin|yesterday)$/i.test(
+        args[args.length - 1] ?? '',
+      );
+      const selectorArgs = wantsYesterday ? args.slice(0, -1) : args;
       const target = await this.resolveForCommand(
         chatId,
         fromId,
         '/laporan',
-        args,
+        // args,
+        selectorArgs,
         {
           hasValue: false,
           privileged: false,
         },
       );
       if (!target) return { ok: true };
-      const dateStr = new Date(Date.now() + 7 * 60 * 60 * 1000)
+
+      // V1
+      /* const dateStr = new Date(Date.now() + 7 * 60 * 60 * 1000)
         .toISOString()
         .slice(0, 10);
       await this.dailyReportScheduler.sendReportForApp(
         target.appId,
         String(chatId),
         dateStr,
+      ); */
+
+      await this.commandService.tryHandle(
+        {
+          appId: target.appId,
+          // linked chat members may request the report (existing behavior)
+          role: APP_ROLES.OWNER,
+          channel: 'telegram',
+          conversationKey: `${target.appId}:telegram:${chatId}`,
+          text: wantsYesterday ? 'laporan kemarin' : 'laporan',
+          prefix: '/',
+        },
+        reply,
       );
       return { ok: true };
     }
@@ -968,8 +1003,12 @@ export class TelegramWebhookController {
       return { ok: true };
     }
 
-    if (['/start', '/help', 'help'].includes(lowerText)) {
-      await reply(botMessages.help());
+    // if (['/start', '/help', 'help'].includes(lowerText)) {
+    if (
+      ['/start', '/help', 'help', '/bantuan', 'bantuan'].includes(lowerText)
+    ) {
+      const { everyone, ownerOnly } = helpTelegramSections();
+      await reply(botMessages.help(everyone, ownerOnly));
       return { ok: true };
     }
 

@@ -68,6 +68,7 @@ export class DepreciationBuilder implements SectionBuilder {
         },
       ],
       rows,
+      numbered: true,
       totals: {
         purchaseCost: rows.reduce((acc, r) => acc + r.purchaseCost, 0),
         depreciation: rows.reduce((acc, r) => acc + r.depreciation, 0),

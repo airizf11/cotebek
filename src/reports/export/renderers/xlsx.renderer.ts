@@ -50,7 +50,24 @@ export class XlsxRenderer implements ReportRenderer {
     lang: ReportLang,
     usedNames: Set<string>,
   ) {
-    const { meta, columns, rows } = table;
+    // const { meta, columns, rows } = table;
+    const { meta } = table;
+    const columns = table.numbered
+      ? [
+          {
+            key: '__no',
+            label: t(lang, 'no'),
+            type: 'number' as const,
+            width: 6,
+          },
+          ...table.columns,
+        ]
+      : table.columns;
+    const rows = table.numbered
+      ? table.rows.map((r, i) => ({ __no: i + 1, ...r }))
+      : table.rows;
+    const warnings = meta.warnings ?? [];
+    const headerRow = HEADER_ROW + warnings.length;
     const ws = workbook.addWorksheet(this.sheetName(meta.title, usedNames));
 
     const generated = new Intl.DateTimeFormat(
@@ -78,8 +95,15 @@ export class XlsxRenderer implements ReportRenderer {
 
     if (meta.note) ws.getCell(5, 1).value = meta.note;
 
+    warnings.forEach((warning, i) => {
+      const cell = ws.getCell(6 + i, 1);
+      cell.value = warning;
+      cell.font = { bold: true };
+    });
+
     columns.forEach((col, c) => {
-      const cell = ws.getCell(HEADER_ROW, c + 1);
+      // const cell = ws.getCell(HEADER_ROW, c + 1);
+      const cell = ws.getCell(headerRow, c + 1);
       cell.value = col.label;
       cell.font = { bold: true };
       ws.getColumn(c + 1).width = col.width ?? 16;
@@ -87,7 +111,8 @@ export class XlsxRenderer implements ReportRenderer {
 
     rows.forEach((row, r) => {
       columns.forEach((col, c) => {
-        const cell = ws.getCell(HEADER_ROW + 1 + r, c + 1);
+        // const cell = ws.getCell(HEADER_ROW + 1 + r, c + 1);
+        const cell = ws.getCell(headerRow + 1 + r, c + 1);
         const value = row[col.key];
         cell.value =
           value instanceof Date
@@ -99,8 +124,10 @@ export class XlsxRenderer implements ReportRenderer {
     });
 
     if (table.totals && rows.length > 0) {
-      const totalRow = HEADER_ROW + rows.length + 2; // satu baris kosong
-      const label = ws.getCell(totalRow, 1);
+      // const totalRow = HEADER_ROW + rows.length + 2; // satu baris kosong
+      // const label = ws.getCell(totalRow, 1);
+      const totalRow = headerRow + rows.length + 2; // satu baris kosong
+      const label = ws.getCell(totalRow, table.numbered ? 2 : 1);
       label.value = t(lang, 'total');
       label.font = { bold: true };
 
@@ -117,8 +144,10 @@ export class XlsxRenderer implements ReportRenderer {
 
     if (rows.length > 0) {
       ws.autoFilter = {
-        from: { row: HEADER_ROW, column: 1 },
-        to: { row: HEADER_ROW + rows.length, column: columns.length },
+        // from: { row: HEADER_ROW, column: 1 },
+        // to: { row: HEADER_ROW + rows.length, column: columns.length },
+        from: { row: headerRow, column: 1 },
+        to: { row: headerRow + rows.length, column: columns.length },
       };
     }
   }

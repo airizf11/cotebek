@@ -163,6 +163,7 @@ export class IncomeBuilder implements SectionBuilder {
         },
       ],
       rows,
+      numbered: true,
       totals: { paidAmount: rows.reduce((acc, r) => acc + r.paidAmount, 0) },
     };
   }

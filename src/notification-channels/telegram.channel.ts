@@ -21,9 +21,12 @@ export class TelegramChannel implements NotificationChannel {
   async send(
     chatId: string,
     message: string,
-    _meta?: Record<string, string>,
+    meta?: Record<string, string>,
   ): Promise<void> {
     if (!this.botToken) return;
+    // strict: the caller wants to know about failures (e.g. the daily report retry)
+    const strict = meta?.strict === 'true';
+    let failure: unknown = null;
     try {
       const res = await fetch(
         `https://api.telegram.org/bot${this.botToken}/sendMessage`,
@@ -33,22 +36,24 @@ export class TelegramChannel implements NotificationChannel {
           body: JSON.stringify({
             chat_id: chatId,
             text: message,
-            // parse_mode: 'Markdown',
             parse_mode: 'HTML',
           }),
+          signal: AbortSignal.timeout(15_000),
         },
       );
       if (!res.ok) {
-        this.logger.error(
-          `Telegram send failed (${res.status}): ${await res.text()}`,
-        );
+        const body = await res.text().catch(() => '');
+        this.logger.error(`Telegram send failed (${res.status}): ${body}`);
+        failure = new Error(`Telegram send failed (${res.status})`);
       }
     } catch (err) {
       this.logger.error(
         'Telegram send threw',
         err instanceof Error ? err.stack : String(err),
       );
+      failure = err;
     }
+    if (failure && strict) throw failure;
   }
 
   // send foto

@@ -3,6 +3,7 @@ import type { ReportLang } from './report-table.types';
 
 export const LABELS = {
   id: {
+    no: 'No',
     metaName: 'Nama',
     metaAddress: 'Alamat',
     metaPeriod: 'Periode',
@@ -40,7 +41,7 @@ export const LABELS = {
     incomeNote:
       'Uang yang diterima berdasarkan tanggal pembayaran, termasuk order dari periode sebelumnya.',
     expenseNote:
-      'Semua uang yang keluar berdasarkan tanggal transaksi, termasuk pembelian stok dan aset. Refund pembatalan order tidak termasuk.',
+      'Semua uang yang keluar berdasarkan tanggal transaksi, termasuk pembelian stok, aset, modal keluar, dan pinjaman. Refund pembatalan order tidak termasuk.',
 
     // sumary
     summaryTitle: 'Ringkasan',
@@ -57,8 +58,12 @@ export const LABELS = {
     sumSalesDesc: 'Nilai semua order berdasarkan tanggal order',
     sumIncomeDesc: 'Uang yang diterima berdasarkan tanggal pembayaran',
     sumExpenseDesc: 'Uang yang keluar berdasarkan tanggal transaksi',
-    sumCashDiffDesc: 'Pendapatan dikurangi Pengeluaran',
+    sumCashDiffDesc:
+      'Semua uang masuk dikurangi semua uang keluar (sama dengan total Buku Kas)',
     sumUnpaidDesc: 'Order periode ini yang belum dibayar saat laporan dibuat',
+    sumOther: 'Pemasukan Lain & Refund',
+    sumOtherDesc:
+      'Uang masuk selain penjualan (modal masuk, pinjaman kembali, dll) dikurangi refund pembatalan',
     currentPeriod: 'Periode Ini',
     previousPeriod: 'Periode Sebelumnya',
     difference: 'Selisih',
@@ -92,6 +97,8 @@ export const LABELS = {
     plNetDesc: 'Laba Kotor dikurangi Biaya Operasional dan Penyusutan',
     plCogsWarning:
       'Perhatian: ada pembelian stok pada periode ini tetapi HPP bernilai 0. Kemungkinan modal per item belum diisi, sehingga laba bisa terlihat lebih besar dari sebenarnya.',
+    plCapexWarning:
+      'Perhatian: ada pembelian aset pada periode ini tetapi Penyusutan bernilai 0. Kemungkinan asetnya belum didaftarkan di menu Aset, sehingga biayanya belum terhitung di laba.',
 
     // paymetod
     paymentMethodsTitle: 'Laporan Metode Pembayaran',
@@ -119,8 +126,49 @@ export const LABELS = {
     ledgerNote:
       'Semua uang masuk dan keluar yang sudah dibayar, urut berdasarkan waktu. Mencakup penjualan, pengeluaran, modal masuk/keluar, dan refund.',
     txNumber: 'No_Transaksi',
+
+    // piutang
+    receivablesTitle: 'Laporan Piutang',
+    receivablesNote:
+      'Order periode ini yang belum dibayar saat laporan dibuat, diurutkan dari yang paling lama. Perlebar periode untuk melihat order yang lebih lama.',
+    phone: 'Telepon',
+    ageDays: 'Umur_Hari',
+
+    // sumary kas
+    cashSummaryTitle: 'Ringkasan Arus Kas',
+    cashSummaryNote:
+      'Pemasukan dan pengeluaran sesungguhnya. Dana Masuk dan Dana Keluar (talangan, titipan, dll) dihitung terpisah, tidak masuk Pemasukan atau Pengeluaran.',
+    csIncome: 'Pemasukan',
+    csIncomeDesc: 'Uang masuk di luar Dana Masuk',
+    csExpense: 'Pengeluaran',
+    csExpenseDesc: 'Uang keluar di luar Dana Keluar',
+    csNet: 'Selisih',
+    csNetDesc: 'Pemasukan dikurangi Pengeluaran (positif berarti surplus)',
+    csFundOut: 'Dana Keluar',
+    csFundOutDesc:
+      'Uang yang dibayarkan lebih dulu pada periode ini (talangan, titipan, dll)',
+    csFundIn: 'Dana Masuk',
+    csFundInDesc:
+      'Uang yang kembali pada periode ini (pengembalian talangan, dll)',
+    csFundBalance: 'Dana Belum Kembali',
+    csFundBalanceDesc:
+      'Seluruh Dana Keluar dikurangi Dana Masuk sampai akhir periode, dihitung dari awal pencatatan',
+    csAvgExpense: 'Rata-rata Pengeluaran per Hari',
+    csAvgExpenseDesc: 'Pengeluaran dibagi jumlah hari dalam periode',
+
+    // pinjaman
+    loansTitle: 'Laporan Pinjaman per Kontak',
+    loansNote:
+      'Pinjaman yang diberikan dan dikembalikan per kontak, dihitung dari awal pencatatan sampai akhir periode. Sisa = dipinjamkan dikurangi dikembalikan.',
+    contact: 'Kontak',
+    loanGiven: 'Dipinjamkan',
+    loanReturned: 'Dikembalikan',
+    loanOutstanding: 'Sisa',
+    lastActivity: 'Aktivitas_Terakhir',
   },
+
   en: {
+    no: 'No',
     metaName: 'Name',
     metaAddress: 'Address',
     metaPeriod: 'Period',
@@ -147,12 +195,16 @@ export const LABELS = {
     receivedBy: 'Received_By',
     method: 'Method',
     paymentStatus: 'Payment_Status',
+
+    // note
     salesNote:
       'Value of all orders by order date, including unpaid ones. Cancelled orders are excluded.',
     incomeNote:
       'Money received by payment date, including orders from earlier periods.',
     expenseNote:
-      'All money paid out by transaction date, including stock and asset purchases. Order cancellation refunds are excluded.',
+      'All money paid out by transaction date, including stock and asset purchases, owner withdrawals, and loans. Order cancellation refunds are excluded.',
+
+    // sumary
     summaryTitle: 'Summary',
     summaryNote:
       'Summary of the Sales, Income, and Expense reports for this period.',
@@ -167,13 +219,19 @@ export const LABELS = {
     sumSalesDesc: 'Value of all orders by order date',
     sumIncomeDesc: 'Money received by payment date',
     sumExpenseDesc: 'Money paid out by transaction date',
-    sumCashDiffDesc: 'Income minus Expense',
+    sumCashDiffDesc:
+      'All money in minus all money out (equals the Cash Ledger total)',
     sumUnpaidDesc: 'Orders of this period that are unpaid as of report time',
+    sumOther: 'Other Income & Refunds',
+    sumOtherDesc:
+      'Money in other than sales (funds in, loan repayments, etc.) minus cancellation refunds',
     currentPeriod: 'This Period',
     previousPeriod: 'Previous Period',
     difference: 'Difference',
     change: 'Change',
     comparedWith: 'Compared with period',
+
+    // aset
     depreciationTitle: 'Asset Depreciation Report',
     depreciationNote:
       'Asset depreciation calculated for this period, based on purchase cost and useful life.',
@@ -200,6 +258,8 @@ export const LABELS = {
     plNetDesc: 'Gross Profit minus Operating Expenses and Depreciation',
     plCogsWarning:
       'Warning: stock was purchased in this period but COGS is 0. Item cost may not be filled in, so profit may look higher than it really is.',
+    plCapexWarning:
+      'Warning: an asset was purchased in this period but Depreciation is 0. The asset may not be registered in the Assets menu, so its cost is not yet reflected in profit.',
 
     // paymetod
     paymentMethodsTitle: 'Payment Methods Report',
@@ -227,6 +287,44 @@ export const LABELS = {
     ledgerNote:
       'All paid money in and out, in time order. Includes sales, expenses, funds in/out, and refunds.',
     txNumber: 'Transaction_No',
+
+    // receivable
+    receivablesTitle: 'Receivables Report',
+    receivablesNote:
+      'Orders of this period that are unpaid as of report time, oldest first. Widen the period to see older orders.',
+    phone: 'Phone',
+    ageDays: 'Age_Days',
+
+    // sumary cashflow
+    cashSummaryTitle: 'Cash Flow Summary',
+    cashSummaryNote:
+      'Actual income and expenses. Funds In and Funds Out (advances, deposits, etc.) are counted separately and are not part of Income or Expenses.',
+    csIncome: 'Income',
+    csIncomeDesc: 'Money in, excluding Funds In',
+    csExpense: 'Expenses',
+    csExpenseDesc: 'Money out, excluding Funds Out',
+    csNet: 'Net',
+    csNetDesc: 'Income minus Expenses (positive means surplus)',
+    csFundOut: 'Funds Out',
+    csFundOutDesc:
+      'Money paid out first in this period (advances, deposits, etc.)',
+    csFundIn: 'Funds In',
+    csFundInDesc: 'Money returned in this period (repaid advances, etc.)',
+    csFundBalance: 'Funds Outstanding',
+    csFundBalanceDesc:
+      'All Funds Out minus Funds In up to the end of the period, since the first record',
+    csAvgExpense: 'Average Daily Expense',
+    csAvgExpenseDesc: 'Expenses divided by the number of days in the period',
+
+    // loan
+    loansTitle: 'Loans by Contact',
+    loansNote:
+      'Loans given and repaid per contact, counted from the first record up to the end of the period. Outstanding = lent minus repaid.',
+    contact: 'Contact',
+    loanGiven: 'Lent',
+    loanReturned: 'Repaid',
+    loanOutstanding: 'Outstanding',
+    lastActivity: 'Last_Activity',
   },
 } as const;
 
@@ -246,7 +344,10 @@ const CATEGORY_LABELS: Record<ReportLang, Record<string, string>> = {
     OTHER: 'Lainnya',
     INVENTORY_PURCHASE: 'Pembelian Stok',
     FUND_IN: 'Modal Masuk',
+    LOAN_OUT: 'Pinjaman Keluar',
+    LOAN_IN: 'Pinjaman Kembali',
   },
+
   en: {
     SALES: 'Sales',
     EXPENSE: 'Operating Expense',
@@ -256,6 +357,8 @@ const CATEGORY_LABELS: Record<ReportLang, Record<string, string>> = {
     OTHER: 'Other',
     INVENTORY_PURCHASE: 'Inventory Purchase',
     FUND_IN: 'Funds In',
+    LOAN_OUT: 'Loan Given',
+    LOAN_IN: 'Loan Repaid',
   },
 };
 

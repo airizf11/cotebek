@@ -72,6 +72,13 @@ export class CreateTransactionDto {
   description?: string;
 
   @IsOptional()
+  /* @IsString()
+  @MaxLength(100)
+  counterparty?: string; */
+  @IsUUID()
+  customerId?: string;
+
+  @IsOptional()
   metadata?: any;
 
   @IsOptional()

@@ -3,8 +3,24 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE } from '../database/database.module';
 import { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from '../database/schema';
-import { eq, and, sum, count, desc, ne, sql, isNull } from 'drizzle-orm';
+import {
+  eq,
+  and,
+  sum,
+  count,
+  desc,
+  ne,
+  sql,
+  isNull,
+  notInArray,
+  inArray,
+} from 'drizzle-orm';
 import { buildWibDateFilters } from 'src/common/utils/timezone.util';
+import {
+  NON_INCOME_IN,
+  NON_OPERATING_OUT,
+  PASS_THROUGH_OUT,
+} from 'src/common/constants/transaction-categories.constant';
 
 @Injectable()
 export class TransactionsReportsService {
@@ -46,9 +62,12 @@ export class TransactionsReportsService {
       eq(schema.transactions.appId, appId),
       eq(schema.transactions.type, 'OUT'),
       eq(schema.transactions.paymentStatus, 'PAID'), // ← cuma expense yang udah dibayar
-      ne(schema.transactions.category, 'ADJUSTMENT'),
+      /* ne(schema.transactions.category, 'ADJUSTMENT'),
       ne(schema.transactions.category, 'INVENTORY_PURCHASE'),
       ne(schema.transactions.category, 'CAPEX'),
+      ne(schema.transactions.category, 'FUND_OUT'),
+      ne(schema.transactions.category, 'LOAN_OUT'), */
+      notInArray(schema.transactions.category, [...NON_OPERATING_OUT]),
       isNull(schema.transactions.deletedAt), // del filtered
       ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
@@ -81,9 +100,12 @@ export class TransactionsReportsService {
       eq(schema.transactions.appId, appId),
       eq(schema.transactions.type, 'OUT'),
       eq(schema.transactions.paymentStatus, 'PAID'),
-      ne(schema.transactions.category, 'ADJUSTMENT'),
+      /* ne(schema.transactions.category, 'ADJUSTMENT'),
       ne(schema.transactions.category, 'CAPEX'),
       ne(schema.transactions.category, 'INVENTORY_PURCHASE'),
+      ne(schema.transactions.category, 'FUND_OUT'),
+      ne(schema.transactions.category, 'LOAN_OUT'), */
+      notInArray(schema.transactions.category, [...NON_OPERATING_OUT]),
       isNull(schema.transactions.deletedAt), // del filtered
       ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
@@ -118,7 +140,9 @@ export class TransactionsReportsService {
       eq(schema.transactions.appId, appId),
       eq(schema.transactions.type, 'IN'),
       eq(schema.transactions.paymentStatus, 'PAID'),
-      ne(schema.transactions.category, 'ADJUSTMENT'),
+      // ne(schema.transactions.category, 'ADJUSTMENT'),
+      // ne(schema.transactions.category, 'LOAN_IN'),
+      notInArray(schema.transactions.category, [...NON_INCOME_IN]),
       isNull(schema.transactions.deletedAt), // del filtered
       ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
@@ -153,7 +177,8 @@ export class TransactionsReportsService {
       ...buildWibDateFilters(schema.transactions.createdAt, startDate, endDate),
     ];
 
-    const dateFormatted = sql<string>`TO_CHAR(${schema.transactions.createdAt}, 'YYYY-MM-DD')`;
+    // const dateFormatted = sql<string>`TO_CHAR(${schema.transactions.createdAt}, 'YYYY-MM-DD')`;
+    const dateFormatted = sql<string>`TO_CHAR(${schema.transactions.createdAt} AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD')`;
 
     const rows = await this.db
       .select({
@@ -229,6 +254,64 @@ export class TransactionsReportsService {
     };
   }
 
+  async getLoanBalances(appId: string) {
+    const rows = await this.db
+      .select({
+        customerId: schema.transactions.customerId,
+        name: schema.customers.name,
+        phone: schema.customers.phone,
+        category: schema.transactions.category,
+        total: sum(schema.transactions.amount),
+      })
+      .from(schema.transactions)
+      .innerJoin(
+        schema.customers,
+        eq(schema.transactions.customerId, schema.customers.id),
+      )
+      .where(
+        and(
+          eq(schema.transactions.appId, appId),
+          eq(schema.transactions.paymentStatus, 'PAID'),
+          isNull(schema.transactions.deletedAt),
+          inArray(schema.transactions.category, ['LOAN_OUT', 'LOAN_IN']),
+        ),
+      )
+      .groupBy(
+        schema.transactions.customerId,
+        schema.customers.name,
+        schema.customers.phone,
+        schema.transactions.category,
+      );
+
+    const byContact = new Map<
+      string,
+      {
+        customerId: string;
+        name: string;
+        phone: string | null;
+        outstanding: number;
+      }
+    >();
+    for (const r of rows) {
+      if (!r.customerId) continue;
+      const entry = byContact.get(r.customerId) ?? {
+        customerId: r.customerId,
+        name: r.name,
+        phone: r.phone,
+        outstanding: 0,
+      };
+      const total = Number(r.total || 0);
+      entry.outstanding += r.category === 'LOAN_OUT' ? total : -total;
+      byContact.set(r.customerId, entry);
+    }
+
+    const data = [...byContact.values()]
+      .filter((c) => c.outstanding > 0)
+      .sort((a, b) => b.outstanding - a.outstanding);
+
+    return { message: 'Loan balances successfully retrieved.', data };
+  }
+
   async getAdjustments(appId: string, startDate?: string, endDate?: string) {
     const filters = [
       eq(schema.transactions.appId, appId),
@@ -282,7 +365,16 @@ export class TransactionsReportsService {
           amount: schema.transactions.amount,
         })
         .from(schema.transactions)
-        .where(and(...baseFilters, eq(schema.transactions.type, 'OUT')))
+        // .where(and(...baseFilters, eq(schema.transactions.type, 'OUT')))
+        .where(
+          and(
+            ...baseFilters,
+            eq(schema.transactions.type, 'OUT'),
+            // ne(schema.transactions.category, 'FUND_OUT'),
+            // ne(schema.transactions.category, 'LOAN_OUT'),
+            notInArray(schema.transactions.category, [...PASS_THROUGH_OUT]),
+          ),
+        )
         .orderBy(desc(schema.transactions.amount))
         .limit(3),
     ]);

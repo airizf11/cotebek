@@ -14,15 +14,21 @@ import { ProfitLossBuilder } from './profit-loss.builder';
 import { PaymentMethodsBuilder } from './payment-methods.builder';
 import { TopItemsBuilder } from './top-items.builder';
 import { LedgerBuilder } from './ledger.builder';
+import { ReceivablesBuilder } from './receivables.builder';
+import { CashSummaryBuilder } from './cash-summary.builder';
+import { LoansBuilder } from './loans.builder';
 
 // Urutan di sini = urutan sheet di file hasil export.
 export const SECTION_KEYS = [
   'summary',
+  'cash-summary',
   'profit-loss',
   'sales',
+  'receivables',
   'income',
   'expense',
   'ledger',
+  'loans',
   'payment-methods',
   'top-items',
   'depreciation',
@@ -45,22 +51,28 @@ export class ReportBuilderService {
 
   constructor(
     summary: SummaryBuilder,
+    cashSummary: CashSummaryBuilder,
     profitLoss: ProfitLossBuilder,
     sales: SalesBuilder,
+    receivables: ReceivablesBuilder,
     income: IncomeBuilder,
     expense: ExpenseBuilder,
     ledger: LedgerBuilder,
+    loans: LoansBuilder,
     paymentMethods: PaymentMethodsBuilder,
     topItems: TopItemsBuilder,
     depreciation: DepreciationBuilder,
   ) {
     this.builders = {
       summary,
+      'cash-summary': cashSummary,
       'profit-loss': profitLoss,
       sales,
+      receivables,
       income,
       expense,
       ledger,
+      loans,
       'payment-methods': paymentMethods,
       'top-items': topItems,
       depreciation,

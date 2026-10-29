@@ -26,6 +26,8 @@ export const txCategoryEnum = pgEnum('transaction_category', [
   'ADJUSTMENT',
   'CAPEX',
   'INVENTORY_PURCHASE',
+  'LOAN_OUT',
+  'LOAN_IN',
 ]);
 export const itemTypeEnum = pgEnum('item_type', ['SERVICE', 'GOOD']);
 export const appRoleEnum = pgEnum('user_role', [
@@ -470,6 +472,8 @@ export const transactions = pgTable(
     handledBy: uuid('handled_by').references(() => users.id),
     teamMemberId: uuid('team_member_id').references(() => teamMembers.id),
     description: varchar('description', { length: 255 }),
+    customerId: uuid('customer_id').references(() => customers.id),
+    // counterparty: varchar('counterparty', { length: 100 }),
     referenceId: uuid('reference_id'),
     metadata: jsonb('metadata'),
     createdAt: timestamp('created_at', {

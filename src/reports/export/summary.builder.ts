@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { SalesBuilder } from './sales.builder';
 import { IncomeBuilder } from './income.builder';
 import { ExpenseBuilder } from './expense.builder';
+import { LedgerBuilder } from './ledger.builder';
 import { t } from './report-labels';
 import type {
   BuildContext,
@@ -19,6 +20,7 @@ export class SummaryBuilder implements SectionBuilder {
     private readonly sales: SalesBuilder,
     private readonly income: IncomeBuilder,
     private readonly expense: ExpenseBuilder,
+    private readonly ledger: LedgerBuilder,
   ) {}
 
   async build(ctx: BuildContext): Promise<ReportTable> {
@@ -37,16 +39,20 @@ export class SummaryBuilder implements SectionBuilder {
   private async buildPeriod(ctx: BuildContext): Promise<ReportTable> {
     const { lang } = ctx;
 
-    const [sales, income, expense] = await Promise.all([
+    const [sales, income, expense, ledger] = await Promise.all([
       this.sales.build(ctx),
       this.income.build(ctx),
       this.expense.build(ctx),
+      this.ledger.build(ctx),
     ]);
 
     const salesTotal = sales.totals?.total ?? 0;
     const incomeTotal = income.totals?.paidAmount ?? 0;
     const expenseTotal = expense.totals?.total ?? 0;
     const unpaidTotal = sales.totals?.unpaid ?? 0;
+    const cashChange =
+      (ledger.totals?.amountIn ?? 0) - (ledger.totals?.amountOut ?? 0);
+    const otherNet = cashChange - (incomeTotal - expenseTotal);
 
     return {
       meta: {
@@ -88,9 +94,19 @@ export class SummaryBuilder implements SectionBuilder {
           amount: expenseTotal,
           explanation: t(lang, 'sumExpenseDesc'),
         },
-        {
+        /* {
           item: t(lang, 'sumCashDiff'),
           amount: incomeTotal - expenseTotal,
+          explanation: t(lang, 'sumCashDiffDesc'),
+        }, */
+        {
+          item: t(lang, 'sumOther'),
+          amount: otherNet,
+          explanation: t(lang, 'sumOtherDesc'),
+        },
+        {
+          item: t(lang, 'sumCashDiff'),
+          amount: cashChange,
           explanation: t(lang, 'sumCashDiffDesc'),
         },
         {
@@ -112,6 +128,7 @@ export class SummaryBuilder implements SectionBuilder {
       const cur = Number(row.amount);
       const prev = Number(previous.rows[i].amount);
       return {
+        id: row.id,
         item: row.item,
         amount: cur,
         previous: prev,
@@ -155,6 +172,7 @@ export class SummaryBuilder implements SectionBuilder {
         },
       ],
       rows,
+      stats: current.stats,
     };
   }
 }

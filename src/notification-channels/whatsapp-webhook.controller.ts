@@ -18,6 +18,21 @@ import { APP_ROLES } from 'src/common/constants/enums.constant';
 import { AgentRunnerService } from 'src/agent/agent-runner.service';
 import { isProduction } from 'src/common/utils/env.util';
 import { agentMessages } from 'src/common/templates/message-templates';
+import { normalizePhone, parseNumbers } from 'src/common/utils/phone.util';
+import { CommandService } from './command.service';
+
+interface WaMessage {
+  appId: string;
+  instance: string;
+  sender: string;
+  role: string;
+  replyTo: string;
+  text: string;
+  rawText: string;
+  remoteJid: string;
+  messageId: string;
+  prefix: string;
+}
 
 @Controller('webhooks/whatsapp')
 export class WhatsappWebhookController {
@@ -33,6 +48,7 @@ export class WhatsappWebhookController {
     private guard: AgentGuardService,
     // private agentTools: AgentToolsService,
     private runner: AgentRunnerService,
+    private commands: CommandService,
   ) {}
 
   @Post(':token')
@@ -129,7 +145,7 @@ export class WhatsappWebhookController {
           ), */
 
           // V2
-          this.runner
+          /* this.runner
             .handle(
               {
                 appId: msg.appId,
@@ -150,7 +166,15 @@ export class WhatsappWebhookController {
                 'Reply failed',
                 err instanceof Error ? err.stack : String(err),
               ),
+            ), */
+
+          // V3
+          this.handleMessage(msg).catch((err) =>
+            this.logger.error(
+              'Reply failed',
+              err instanceof Error ? err.stack : String(err),
             ),
+          ),
         );
 
         // antrean
@@ -171,16 +195,6 @@ export class WhatsappWebhookController {
     }
 
     return { message: 'Webhook received.' };
-  }
-
-  private normalizePhone(raw: string): string {
-    const digits = raw.replace(/\D/g, '');
-    return digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
-  }
-
-  private parseNumbers(raw: unknown): string[] {
-    const list = Array.isArray(raw) ? raw : String(raw ?? '').split(/[\s,;]+/);
-    return list.map((n) => this.normalizePhone(String(n))).filter(Boolean);
   }
 
   /** null = not addressed to the assistant; prefix '*' means every message is */
@@ -220,6 +234,36 @@ export class WhatsappWebhookController {
           err instanceof Error ? err.stack : String(err),
         ),
       );
+  }
+
+  /** commands first (same queue slot), everything else goes to the assistant */
+  private async handleMessage(msg: WaMessage): Promise<void> {
+    const deliver = (answer: string) =>
+      this.whatsapp.send(msg.replyTo, answer, {
+        instanceName: msg.instance,
+        quotedId: msg.messageId,
+        quotedJid: msg.remoteJid,
+        quotedText: msg.rawText.slice(0, 200),
+      });
+    const conversationKey = `${msg.appId}:${msg.sender}`;
+
+    const handled = await this.commands.tryHandle(
+      {
+        appId: msg.appId,
+        role: msg.role,
+        channel: 'whatsapp',
+        conversationKey,
+        text: msg.text,
+        prefix: msg.prefix,
+      },
+      deliver,
+    );
+    if (handled) return;
+
+    await this.runner.handle(
+      { appId: msg.appId, role: msg.role, conversationKey, text: msg.text },
+      deliver,
+    );
   }
 
   // V1
@@ -301,7 +345,7 @@ export class WhatsappWebhookController {
     if (ok) this.memory.append(memoryKey, msg.text, answer);
   } */
 
-  private async resolveOwnerMessage(body: any) {
+  private async resolveOwnerMessage(body: any): Promise<WaMessage | null> {
     const ignore = (reason: string) => {
       this.logger.log(`Ignored: ${reason}`);
       return null;
@@ -337,10 +381,12 @@ export class WhatsappWebhookController {
       appId,
       SETTINGS_KEYS.OWNER_WHATSAPP_NUMBER,
     );
-    const owners = this.parseNumbers(owner);
+    // const owners = this.parseNumbers(owner);
+    const owners = parseNumbers(owner);
     if (owners.length === 0) return ignore('owner number not set');
 
-    const senders = jids.map((j) => this.normalizePhone(j.split('@')[0]));
+    // const senders = jids.map((j) => this.normalizePhone(j.split('@')[0]));
+    const senders = jids.map((j) => normalizePhone(j.split('@')[0]));
     const sender = senders.find((s) => owners.includes(s));
     if (!sender) return ignore('sender is not an owner');
 
@@ -361,6 +407,7 @@ export class WhatsappWebhookController {
       // text: String(text),
       text: addressed,
       rawText: String(text),
+      prefix: String(trigger ?? '').trim() || '/cote',
       remoteJid: String(key.remoteJid ?? ''),
       messageId: String(key.id ?? ''),
     };

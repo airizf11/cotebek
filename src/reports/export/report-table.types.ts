@@ -18,6 +18,7 @@ export interface ReportMeta {
   periodLabel: string;
   generatedAt: Date;
   note?: string;
+  warnings?: string[];
 }
 
 export interface ReportTable {
@@ -25,6 +26,8 @@ export interface ReportTable {
   columns: ReportColumn[];
   rows: Record<string, string | number | Date | null>[];
   totals?: Record<string, number>;
+  numbered?: boolean;
+  stats?: Record<string, number>;
 }
 
 export interface BuildContext {

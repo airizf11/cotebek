@@ -44,11 +44,11 @@ export class AgentRunnerService {
   ): Promise<void> {
     const { appId, role, conversationKey, text } = input;
 
-    if (/^\/?reset$/i.test(text.trim())) {
+    /* if (/^\/?reset$/i.test(text.trim())) {
       this.memory.clear(conversationKey);
       await deliver(agentMessages.resetDone());
       return;
-    }
+    } */ // moved
 
     const trimmed = text.trim();
     if (ACK_RE.test(trimmed)) return; // nothing to add, avoids ack ping-pong

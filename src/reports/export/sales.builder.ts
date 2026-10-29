@@ -97,6 +97,7 @@ export class SalesBuilder implements SectionBuilder {
         { key: 'payment', label: t(lang, 'payment'), type: 'text', width: 14 },
       ],
       rows,
+      numbered: true,
       totals: {
         subTotal: sum('subTotal'),
         discount: sum('discount'),

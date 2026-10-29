@@ -33,7 +33,7 @@ export class OrdersReportsService {
     const filters = [
       eq(schema.orders.appId, appId),
       ne(schema.orders.status, 'CANCELLED'),
-      eq(schema.orders.paymentStatus, 'PAID'),
+      // eq(schema.orders.paymentStatus, 'PAID'),
       ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 
@@ -65,7 +65,7 @@ export class OrdersReportsService {
     const filters = [
       eq(schema.orders.appId, appId),
       ne(schema.orders.status, 'CANCELLED'),
-      eq(schema.orders.paymentStatus, 'PAID'),
+      // eq(schema.orders.paymentStatus, 'PAID'),
       ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 
@@ -97,11 +97,12 @@ export class OrdersReportsService {
     const filters = [
       eq(schema.orders.appId, appId),
       ne(schema.orders.status, 'CANCELLED'),
-      eq(schema.orders.paymentStatus, 'PAID'),
+      // eq(schema.orders.paymentStatus, 'PAID'),
       ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 
-    const dateFormatted = sql<string>`TO_CHAR(${schema.orders.createdAt}, 'YYYY-MM-DD')`;
+    // const dateFormatted = sql<string>`TO_CHAR(${schema.orders.createdAt}, 'YYYY-MM-DD')`;
+    const dateFormatted = sql<string>`TO_CHAR(${schema.orders.createdAt} AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD')`;
 
     const result = await this.db
       .select({
@@ -133,7 +134,7 @@ export class OrdersReportsService {
     const baseFilters = [
       eq(schema.orders.appId, appId),
       ne(schema.orders.status, 'CANCELLED'),
-      eq(schema.orders.paymentStatus, 'PAID'),
+      // eq(schema.orders.paymentStatus, 'PAID'),
       ...buildWibDateFilters(schema.orders.createdAt, startDate, endDate),
     ];
 

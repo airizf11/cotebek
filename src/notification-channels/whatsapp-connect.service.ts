@@ -253,6 +253,57 @@ export class WhatsappConnectService {
     return { disconnected: true };
   }
 
+  /** best effort: make sure the app's WhatsApp instance is open, trying to revive it when it is not */
+  async ensureConnected(
+    appId: string,
+    opts?: { heal?: boolean },
+  ): Promise<boolean> {
+    const instanceName = await this.appSettingsService.getValue<string>(
+      appId,
+      'whatsapp_instance_name',
+    );
+    if (!instanceName) return false;
+
+    const isOpen = async (): Promise<boolean> => {
+      try {
+        const res = await fetch(
+          `${this.baseUrl}/instance/connectionState/${instanceName}`,
+          {
+            headers: { apikey: this.masterKey },
+            signal: AbortSignal.timeout(8_000),
+          },
+        );
+        if (!res.ok) return false;
+        const data = await res.json();
+        return data?.instance?.state === 'open';
+      } catch {
+        return false;
+      }
+    };
+
+    if (await isOpen()) return true;
+    if (!opts?.heal) return false;
+
+    const steps = [
+      { method: 'PUT', path: `/instance/restart/${instanceName}` },
+      { method: 'GET', path: `/instance/connect/${instanceName}` },
+    ];
+    for (const step of steps) {
+      try {
+        await fetch(`${this.baseUrl}${step.path}`, {
+          method: step.method,
+          headers: { apikey: this.masterKey },
+          signal: AbortSignal.timeout(10_000),
+        });
+      } catch {
+        // best effort
+      }
+      await new Promise((r) => setTimeout(r, 8_000));
+      if (await isOpen()) return true;
+    }
+    return false;
+  }
+
   private async removeSetting(
     appId: string,
     key: string,

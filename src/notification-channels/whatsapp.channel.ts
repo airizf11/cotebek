@@ -3,6 +3,16 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NotificationChannel } from './channel.interface';
 
+function classifyWaError(err: unknown): string {
+  const m = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+  if (/Connection Closed/i.test(m)) return 'instance_down';
+  if (/ECONNREFUSED|ENOTFOUND|EAI_AGAIN|fetch failed/i.test(m))
+    return 'network';
+  if (/TimeoutError|aborted|timed out/i.test(m)) return 'timeout';
+  const status = /\((\d{3})\)/.exec(m)?.[1];
+  return status ? `http_${status}` : 'unknown';
+}
+
 @Injectable()
 export class WhatsappChannel implements NotificationChannel {
   readonly key = 'whatsapp';
@@ -175,7 +185,8 @@ export class WhatsappChannel implements NotificationChannel {
       }
     } catch (err) {
       this.logger.error(
-        'WhatsApp send threw',
+        // 'WhatsApp send threw',
+        `WA_SEND_FAIL instance=${instanceName} kind=${classifyWaError(err)}`,
         err instanceof Error ? err.stack : String(err),
       );
       throw err;

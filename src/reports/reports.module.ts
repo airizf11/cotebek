@@ -15,6 +15,7 @@ import { SalesBuilder } from './export/sales.builder';
 import { IncomeBuilder } from './export/income.builder';
 import { ExpenseBuilder } from './export/expense.builder';
 import { SummaryBuilder } from './export/summary.builder';
+import { CashSummaryBuilder } from './export/cash-summary.builder';
 import { ReportBuilderService } from './export/report-builder.service';
 import { XlsxRenderer } from './export/renderers/xlsx.renderer';
 import { ReportExportService } from './export/report-export.service';
@@ -23,6 +24,8 @@ import { ProfitLossBuilder } from './export/profit-loss.builder';
 import { PaymentMethodsBuilder } from './export/payment-methods.builder';
 import { TopItemsBuilder } from './export/top-items.builder';
 import { LedgerBuilder } from './export/ledger.builder';
+import { ReceivablesBuilder } from './export/receivables.builder';
+import { LoansBuilder } from './export/loans.builder';
 
 @Module({
   imports: [AuthModule, AppSettingsModule, CustomersModule],
@@ -39,11 +42,14 @@ import { LedgerBuilder } from './export/ledger.builder';
     IncomeBuilder,
     ExpenseBuilder,
     SummaryBuilder,
+    CashSummaryBuilder,
     DepreciationBuilder,
     ProfitLossBuilder,
     PaymentMethodsBuilder,
     TopItemsBuilder,
     LedgerBuilder,
+    ReceivablesBuilder,
+    LoansBuilder,
     ReportBuilderService,
     XlsxRenderer,
     ReportExportService,

@@ -231,6 +231,12 @@ export class ReportsController {
     );
   }
 
+  @Get('loan-balances')
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN, APP_ROLES.STAFF)
+  getLoanBalances(@Req() request: any) {
+    return this.transactionsReportsService.getLoanBalances(request.appInfo.id);
+  }
+
   @Get('net-profit')
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   getNetProfit(
@@ -295,6 +301,22 @@ export class ReportsController {
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
   getCustomerDemographics(@Req() request: any) {
     return this.customersService.getDemographics(request.appInfo.id);
+  }
+
+  @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)
+  @Get('tables')
+  async getTables(@Req() req: any, @Query() query: ExportReportQueryDto) {
+    const theme = await this.reportThemeService.resolve(req.appInfo.id);
+    const data = await this.reportExportService.buildTables({
+      appId: req.appInfo.id,
+      businessName: theme.businessName,
+      startDate: query.startDate,
+      endDate: query.endDate,
+      sections: query.sections,
+      compareStartDate: query.compareStartDate,
+      compareEndDate: query.compareEndDate,
+    });
+    return { message: 'Report tables retrieved.', data };
   }
 
   @Roles(APP_ROLES.DEV, APP_ROLES.OWNER, APP_ROLES.ADMIN)

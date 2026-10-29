@@ -41,6 +41,32 @@ function signedRupiah(amount: number): string {
   return amount < 0 ? `-${rupiah(-amount)}` : rupiah(amount);
 }
 
+function paymentRows(
+  d: DailyReportData,
+  max = 5,
+): Array<{ label: string; amount: number }> {
+  const sorted = [...(d.paymentMethods ?? [])]
+    .filter((m) => m.amount > 0)
+    .sort((a, b) => b.amount - a.amount);
+  const shown = sorted
+    .slice(0, max)
+    .map((m) => ({ label: m.method || 'Tanpa metode', amount: m.amount }));
+  const rest = sorted.slice(max).reduce((s, m) => s + m.amount, 0);
+  if (rest > 0) shown.push({ label: 'Lainnya', amount: rest });
+  return shown;
+}
+
+function methodBlock(d: DailyReportData, title: string): string {
+  const rows = paymentRows(d);
+  if (rows.length === 0) return '';
+  return (
+    `\n\n${title}:\n` +
+    rows
+      .map((m) => `- ${m.label.replace(/\*/g, '')}: ${rupiah(m.amount)}`)
+      .join('\n')
+  );
+}
+
 const ORDER_STATUS_LABEL: Record<string, string> = {
   RECEIVED: 'Diterima',
   IN_PROCESS: 'Diproses',
@@ -77,6 +103,7 @@ export interface DailyReportData {
     topExpenses: Array<{ description: string; amount: number }>;
   };
   topItems: Array<{ itemName: string; totalSold: number }>;
+  paymentMethods?: Array<{ method: string; amount: number }>;
 }
 
 export function dailyReportTelegram(d: DailyReportData): string {
@@ -151,6 +178,16 @@ export function dailyReportTelegram(d: DailyReportData): string {
     );
   }
 
+  const methods = paymentRows(d);
+  if (methods.length > 0) {
+    sections.push(
+      `<b>${isPersonal ? 'Pemasukan' : 'Kas masuk'} per metode</b>\n` +
+        methods
+          .map((m) => `• ${escapeHtml(m.label)} · ${rupiah(m.amount)}`)
+          .join('\n'),
+    );
+  }
+
   if (d.unpaidOrders.length > 0) {
     sections.push(
       `<b>Belum lunas (${d.unpaidOrders.length} order · ${rupiah(unpaidTotal)})</b>\n` +
@@ -186,6 +223,7 @@ export function dailyReportWhatsapp(d: DailyReportData): string {
       `Pemasukan: ${rupiah(d.cashFlow.totalIn)}\n` +
       `Pengeluaran: ${rupiah(d.cashFlow.totalOut)}\n` +
       `Selisih: ${signedRupiah(d.cashFlow.totalIn - d.cashFlow.totalOut)}` +
+      methodBlock(d, 'Pemasukan per metode') +
       (top ? `\n\nPengeluaran terbesar:\n${top}` : '')
     );
   }
@@ -198,7 +236,9 @@ export function dailyReportWhatsapp(d: DailyReportData): string {
     `Laba bersih: ${rupiah(d.netProfit)}\n` +
     `Order: ${d.totalOrders} · belum lunas: ${d.unpaidOrders.length} (${rupiah(unpaidTotal)})\n\n` +
     `Kas masuk: ${rupiah(d.cashFlow.totalIn)}\n` +
-    `Kas keluar: ${rupiah(d.cashFlow.totalOut)}`
+    // `Kas keluar: ${rupiah(d.cashFlow.totalOut)}`
+    `Kas keluar: ${rupiah(d.cashFlow.totalOut)}` +
+    methodBlock(d, 'Kas masuk per metode bayar')
   );
 }
 
@@ -303,7 +343,8 @@ export const botMessages = {
   linkFailed: (): string =>
     'MAAF! ❌ Kode salah, tidak valid, atau sudah kedaluwarsa. Silahkan coba lagi.',
 
-  help: (): string =>
+  // V1
+  /* help: (): string =>
     '👋 <b>Halo! Saya Bot CoTE System.</b>\n\n' +
     'Saya bisa bantu kirim laporan harian &amp; notifikasi usaha.\n\n' +
     '📌 <b>Untuk semua anggota chat:</b>\n' +
@@ -317,6 +358,17 @@ export const botMessages = {
     '• <code>/wareportto 628xxxxxxxxxx</code> - Nomor WA penerima laporan harian\n' +
     '• /watest - Kirim pesan tes WhatsApp\n' +
     '• /unlink - Putuskan chat ini dari usaha\n\n' +
+    'Kalau chat ini terhubung ke lebih dari satu usaha, tambahkan nomor atau nama usaha, contoh: <code>/waauto 2 on</code>.\n' +
+    'Kirim 8 karakter kode dari web admin untuk menghubungkan usaha.', */
+
+  // V2
+  help: (everyone: string, ownerOnly: string): string =>
+    '👋 <b>Halo! Saya Bot CoTE System.</b>\n\n' +
+    'Saya bisa bantu kirim laporan harian &amp; notifikasi usaha.\n\n' +
+    '📌 <b>Untuk semua anggota chat:</b>\n' +
+    `${everyone}\n\n` +
+    '🔐 <b>Khusus pemilik/admin:</b>\n' +
+    `${ownerOnly}\n\n` +
     'Kalau chat ini terhubung ke lebih dari satu usaha, tambahkan nomor atau nama usaha, contoh: <code>/waauto 2 on</code>.\n' +
     'Kirim 8 karakter kode dari web admin untuk menghubungkan usaha.',
 
@@ -345,4 +397,29 @@ export const agentMessages = {
     'Masih ada beberapa pertanyaan yang sedang diproses. Kirim lagi sebentar lagi ya.',
 
   thanksReply: (): string => 'Sama-sama 🙏',
+
+  commandNotAllowed: (): string =>
+    'Perintah ini hanya untuk pemilik atau admin.',
+
+  dailyNothing: (): string =>
+    'Belum ada aktivitas untuk dilaporkan pada tanggal itu.',
+
+  briefingHint: (prefix: string, kind: 'BUSINESS' | 'PERSONAL'): string => {
+    const topic =
+      kind === 'PERSONAL' ? 'pengeluaran minggu ini' : 'omzet minggu ini';
+    return prefix === '*'
+      ? `Ingin tahu lebih lanjut? Balas pesan ini dengan pertanyaannya, misalnya: ${topic}?`
+      : `Ingin tahu lebih lanjut? Tulis ${prefix} lalu pertanyaannya, misalnya: ${prefix} ${topic}?`;
+  },
+};
+
+export const opsMessages = {
+  waDown: (business: string, instance: string): string =>
+    `⚠️ <b>WhatsApp tidak tersambung</b>\n${escapeHtml(business)} (${escapeHtml(instance)})\nLaporan WhatsApp dicoba lagi tiap 10 menit sampai 3 jam.`,
+
+  waRecovered: (business: string): string =>
+    `✅ WhatsApp ${escapeHtml(business)} tersambung lagi, laporan terkirim.`,
+
+  waGaveUp: (business: string): string =>
+    `❌ Laporan WhatsApp ${escapeHtml(business)} tidak terkirim setelah 3 jam. Cek koneksi WhatsApp.`,
 };

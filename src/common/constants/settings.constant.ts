@@ -18,6 +18,7 @@ export const SETTINGS_KEYS = {
 
   // Contacts
   OWNER_WHATSAPP_NUMBER: 'owner_whatsapp_number',
+  REPORT_WHATSAPP_NUMBER: 'report_whatsapp_number',
 
   // Laundry-specific
   DEFAULT_DUE_DAYS: 'default_due_days', // 2 (hari)
@@ -37,6 +38,7 @@ export const SETTINGS_KEYS = {
   HERMES_WEBHOOK_ENABLED: 'hermes_webhook_enabled',
   AI_BRIEFING_ENABLED: 'ai_briefing_enabled',
   AGENT_TRIGGER_PREFIX: 'agent_trigger_prefix',
+  AGENT_BRIEFING_HINT_DAYS: 'agent_briefing_hint_days',
 } as const;
 
 export type SettingsKey = (typeof SETTINGS_KEYS)[keyof typeof SETTINGS_KEYS];

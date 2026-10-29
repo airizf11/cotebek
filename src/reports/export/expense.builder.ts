@@ -5,6 +5,7 @@ import { and, asc, eq, isNull, ne } from 'drizzle-orm';
 import { DRIZZLE } from '../../database/database.module';
 import * as schema from '../../database/schema';
 import { buildWibDateFilters } from 'src/common/utils/timezone.util';
+import { NON_OPERATING_OUT } from 'src/common/constants/transaction-categories.constant';
 import { categoryLabel, t } from './report-labels';
 import type {
   BuildContext,
@@ -13,7 +14,13 @@ import type {
 } from './report-table.types';
 
 // Uang keluar yang bukan biaya operasional (tidak mengurangi untung).
-const NON_OPERATING: string[] = ['INVENTORY_PURCHASE', 'CAPEX', 'FUND_OUT'];
+// const NON_OPERATING: string[] = ['INVENTORY_PURCHASE', 'CAPEX', 'FUND_OUT'];
+/* const NON_OPERATING: string[] = [
+  'INVENTORY_PURCHASE',
+  'CAPEX',
+  'FUND_OUT',
+  'LOAN_OUT',
+]; */
 
 @Injectable()
 export class ExpenseBuilder implements SectionBuilder {
@@ -93,14 +100,22 @@ export class ExpenseBuilder implements SectionBuilder {
         { key: 'inputBy', label: t(lang, 'inputBy'), type: 'text', width: 16 },
       ],
       rows,
+      numbered: true,
       // totals: { total: rows.reduce((acc, r) => acc + r.total, 0) },
       totals: {
         total: rows.reduce((acc, r) => acc + r.total, 0),
         operating: data
-          .filter((r) => !NON_OPERATING.includes(r.category))
+          // .filter((r) => !NON_OPERATING.includes(r.category))
+          .filter(
+            (r) =>
+              !(NON_OPERATING_OUT as readonly string[]).includes(r.category),
+          )
           .reduce((acc, r) => acc + Number(r.amount || 0), 0),
         stock: data
           .filter((r) => r.category === 'INVENTORY_PURCHASE')
+          .reduce((acc, r) => acc + Number(r.amount || 0), 0),
+        capex: data
+          .filter((r) => r.category === 'CAPEX')
           .reduce((acc, r) => acc + Number(r.amount || 0), 0),
       },
     };

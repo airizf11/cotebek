@@ -14,6 +14,7 @@ import { WhatsappConnectController } from './whatsapp-connect.controller';
 import { WhatsappConnectService } from './whatsapp-connect.service';
 import { AuditModule } from 'src/common/audit.module';
 import { AgentModule } from 'src/agent/agent.module';
+import { CommandService } from './command.service';
 
 @Module({
   imports: [
@@ -37,7 +38,8 @@ import { AgentModule } from 'src/agent/agent.module';
     DailyReportSchedulerService,
     ChannelLinkService,
     WhatsappConnectService,
+    CommandService,
   ],
-  exports: [ChannelDispatcherService, WhatsappChannel],
+  exports: [ChannelDispatcherService, WhatsappChannel, CommandService],
 })
 export class NotificationChannelsModule {}

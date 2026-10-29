@@ -98,6 +98,8 @@ export enum TransactionCategory {
   ADJUSTMENT = 'ADJUSTMENT',
   CAPEX = 'CAPEX',
   INVENTORY_PURCHASE = 'INVENTORY_PURCHASE',
+  LOAN_OUT = 'LOAN_OUT',
+  LOAN_IN = 'LOAN_IN',
 }
 
 export enum ItemType {
