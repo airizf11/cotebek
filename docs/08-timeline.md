@@ -32,3 +32,14 @@ Untuk visualisasi (regex): heading `^## (\d{4}-\d{2}-\d{2}) · (.+)$` · entri `
 
 ## 2026-10-19 · Claude Chat × riziyan
 - [dibuat] Dokumentasi dibuat dari template
+
+## 2026-12-04 · Claude Code × riziyan
+- [diubah] Normalisasi line ending CRLF→LF via `.gitattributes` setelah migrasi Windows→macOS
+- [keputusan] Package manager pindah dari npm ke pnpm 12; Dockerfile disesuaikan (corepack + pnpm)
+- [dibuat] Uji build Docker `linux/arm64` & `linux/amd64` dari Mac: lolos (bcrypt OK, app start sampai validasi env)
+- [diubah] Hapus 17 file backup/sisa dari repo (daftar di pesan commit `14817a6`)
+- [diubah] `.tools/` dan `filelist.txt` keluar dari git (tetap lokal); perbaiki `.gitignore` (`uploads` sebelumnya tidak ter-ignore)
+- [dibuat] Isi Bab 0 & Bab 1 dari kode; tambah `CLAUDE.md` yang merujuk ke docs
+- [dibahas] Alur deploy baru: `docker buildx --platform linux/amd64 --push` dari Mac → homeserver pull
+- [ditunda] CI GitHub Actions (tidak wajib untuk proyek solo)
+- [dibahas] Temuan saat baca kode, belum diaudit: `start:prod` menunjuk `dist/main` (seharusnya `dist/src/main.js`); 17 env var dipakai tapi tidak divalidasi Joi; komentar throttler `strict` tidak sesuai nilai
