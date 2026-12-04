@@ -55,5 +55,19 @@ pids
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
-uploadscontext-*.txt
+uploads
 context-*.txt
+
+# Local tooling / AI prompts / seeds (kept locally, not in repo)
+.tools/
+filelist.txt
+
+# Backup & leftover files
+*.bak
+*.bak[0-9]*
+*.ts.b[0-9]*
+*.ts.[0-9]*
+
+# Using pnpm — ignore other lockfiles
+package-lock.json
+yarn.lock
