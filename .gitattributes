@@ -1,0 +1,17 @@
+# Normalize line endings to LF for all text files (repo was migrated from Windows)
+* text=auto eol=lf
+
+# Shell scripts must stay LF (Docker/Linux)
+*.sh text eol=lf
+
+# Binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.xlsx binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
