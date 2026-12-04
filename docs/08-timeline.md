@@ -601,3 +601,7 @@ Untuk visualisasi (regex): heading `^## (\d{4}-\d{2}-\d{2}) · (.+)$` · entri `
 - [diubah] Tipe entri baru `rencana` ditambahkan ke tabel format
 - [dibahas] Timeline 9 Okt menyebut `reports-excel.service` dihapus, tetapi `src/reports/reports-excel.service.ts` masih ada di repo — cek saat audit
 - [rencana] Isi Bab 4 (`DEC-`/`IMP-`) dari entri `keputusan`/`ditunda`/`rencana` yang belum selesai; Bab 3 dari temuan & `gagal`; lalu audit teknis `src/`
+- [rencana] Sesi khusus: baca kode → daftar fitur detail lengkap (isi Bab 2 `02-fitur.md`, lapis teknis + lapis marketing)
+- [rencana] Buat ulang UI (coteadmin) dari daftar fitur itu dengan model yang lebih kuat, lalu bandingkan dengan UI lama (dulu dibuat dengan model campur-campur)
+- [rencana] Remake landing page untuk menarik pelanggan
+- [rencana] Rencana konten untuk menjangkau audiens lebih luas (mis. video dengan Remotion)
