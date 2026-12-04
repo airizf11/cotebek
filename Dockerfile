@@ -1,21 +1,26 @@
 # cotebek/Dockerfile
 
 # ─── Stage 1: Build ───────────────────────────────────────────
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 
+ENV CI=true
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm ci
+# pnpm version is pinned via "packageManager" in package.json
+RUN corepack enable
+
+# pnpm-workspace.yaml is required: it allows native builds (bcrypt)
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 
 COPY . .
-RUN npm run build
+RUN pnpm run build
 
 # Remove dev dependencies after build
-RUN npm prune --production
+RUN pnpm prune --prod
 
 # ─── Stage 2: Production ──────────────────────────────────────
-FROM node:22-alpine AS production
+FROM node:24-alpine AS production
 
 WORKDIR /app
 
