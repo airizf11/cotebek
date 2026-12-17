@@ -6,7 +6,6 @@ import { TransactionsReportsService } from './transactions-reports.service';
 import { OrdersReportsService } from './orders-reports.service';
 import { NetProfitService } from './net-profit.service';
 import { AppSettingsModule } from 'src/app-settings/app-settings.module';
-// import { ReportsExcelService } from './reports-excel.service';
 import { ReportsPdfService } from './reports-pdf.service';
 import { StaffActivityReportsService } from './staff-activity-reports.service';
 import { CustomersModule } from 'src/customers/customers.module';
@@ -36,7 +35,6 @@ import { LoansBuilder } from './export/loans.builder';
     NetProfitService,
     StaffActivityReportsService,
     OrderDurationReportsService,
-    // ReportsExcelService,
     ReportsPdfService,
     SalesBuilder,
     IncomeBuilder,

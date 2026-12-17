@@ -11,7 +11,6 @@ import { OrdersReportsService } from './orders-reports.service';
 import { TransactionsReportsService } from './transactions-reports.service';
 import { NetProfitService } from './net-profit.service';
 // import { AppSettingsService } from 'src/app-settings/app-settings.service';
-// import { ReportsExcelService } from './reports-excel.service';
 import { ReportsPdfService } from './reports-pdf.service';
 import { ReportQueryDto } from './dto/report-query.dto';
 import { StaffActivityReportsService } from './staff-activity-reports.service';
@@ -32,7 +31,6 @@ export class ReportsController {
     private readonly ordersReportsService: OrdersReportsService,
     private readonly transactionsReportsService: TransactionsReportsService,
     private readonly netProfitService: NetProfitService,
-    // private readonly reportsExcelService: ReportsExcelService,
     private readonly reportsPdfService: ReportsPdfService,
     // private readonly appSettingsService: AppSettingsService,
     private readonly staffActivityReportsService: StaffActivityReportsService,
