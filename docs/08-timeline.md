@@ -612,3 +612,10 @@ Untuk visualisasi (regex): heading `^## (\d{4}-\d{2}-\d{2}) · (.+)$` · entri `
 - [dibuat] Bab 2 diisi dari baca kode: 26 fitur (F-001–F-026), tabel batas, daftar fitur yang belum ada
 - [dibahas] Temuan saat isi Bab 2: paket langganan (`FREE/PAID/RIZIYAN`) tidak dipakai kode; `loyalty_points` dan setting pajak tidak dipakai; bahan baku tanpa stok
 - [ditunda] Isi Bab 3 & 4 (draft sudah dibahas di sesi ini); pemilik memilih jeda dari pekerjaan teknis dulu
+
+## 2026-12-17 · Claude Code × riziyan (2)
+- [diubah] Branch `cc/chore-remove-unused`: hapus `reports-excel.service.ts` (dead code, diganti `reports/export/`) + 4 baris komentar rujukannya (AUD-004)
+- [diubah] Hapus 21 file tak terpakai: 12 `*.entity.ts` kosong, 8 `update-*.dto.ts` sisa scaffold, `common/services/logger.service.ts`; `pnpm build` lolos
+- [gagal] Percobaan pertama ikut menghapus 5 `update-*.dto.ts` yang masih dipakai (glob terlalu lebar) → build gagal, dikembalikan sebelum commit
+- [diubah] File lokal non-git dihapus: `package-lock.json.bak2mac`, `.DS_Store`
+- [dibahas] 17 file backup (`.b09`, `.b131`, `.1`, `.bak1`, dst.) sudah dihapus 2026-12-04 (`14817a6`); `.gitignore` belum menangkap pola `*.b[0-9]*`
