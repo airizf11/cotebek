@@ -605,3 +605,10 @@ Untuk visualisasi (regex): heading `^## (\d{4}-\d{2}-\d{2}) · (.+)$` · entri `
 - [rencana] Buat ulang UI (coteadmin) dari daftar fitur itu dengan model yang lebih kuat, lalu bandingkan dengan UI lama (dulu dibuat dengan model campur-campur)
 - [rencana] Remake landing page untuk menarik pelanggan
 - [rencana] Rencana konten untuk menjangkau audiens lebih luas (mis. video dengan Remotion)
+
+## 2026-12-17 · Claude Code × riziyan
+- [keputusan] Branch kerja bareng Claude Code memakai prefix `cc/<jenis>-<topik>`; branch ini `cc/docs-groundwork`
+- [diubah] Lisensi MIT → All Rights Reserved (source-available, repo tetap publik); pemegang hak cipta "CoTE System by BisRizz"; versi lama di history GitHub tetap MIT
+- [dibuat] Bab 2 diisi dari baca kode: 26 fitur (F-001–F-026), tabel batas, daftar fitur yang belum ada
+- [dibahas] Temuan saat isi Bab 2: paket langganan (`FREE/PAID/RIZIYAN`) tidak dipakai kode; `loyalty_points` dan setting pajak tidak dipakai; bahan baku tanpa stok
+- [ditunda] Isi Bab 3 & 4 (draft sudah dibahas di sesi ini); pemilik memilih jeda dari pekerjaan teknis dulu
