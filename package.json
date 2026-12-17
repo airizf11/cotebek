@@ -4,7 +4,7 @@
   "description": "",
   "author": "",
   "private": true,
-  "license": "MIT",
+  "license": "UNLICENSED",
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "build": "nest build",
